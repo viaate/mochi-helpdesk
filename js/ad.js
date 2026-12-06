@@ -267,16 +267,20 @@
     if (opts.unlock) o.locked = false;
     stamp(w, o, 'resetpwd', by);
   }
-  const ATTRS = ['title', 'dept', 'company', 'office', 'phone', 'email', 'desc', 'given', 'surname', 'display', 'upn', 'manager', 'mustChange', 'os'];
+  const ATTRS = ['title', 'dept', 'company', 'office', 'phone', 'email', 'desc', 'given', 'surname', 'display', 'upn', 'manager', 'mustChange', 'os',
+    'initials', 'web', 'street', 'pobox', 'city', 'state', 'zip', 'country', 'profilePath', 'scriptPath', 'homeDrive', 'homeDir',
+    'homePhone', 'pager', 'mobile', 'fax', 'ipPhone', 'notes', 'location', 'expires',
+    'neverExpires', 'cantChange', 'reversible', 'smartcard', 'sensitive', 'desOnly', 'aes128', 'aes256', 'noPreauth'];
+  const BOOLS = ['mustChange', 'neverExpires', 'cantChange', 'reversible', 'smartcard', 'sensitive', 'desOnly', 'aes128', 'aes256', 'noPreauth'];
   function setAttrs(w, o, attrs, by) {
     need(o);
     let changed = [];
     for (const k of Object.keys(attrs)) {
       if (!ATTRS.includes(k)) continue;
       let v = attrs[k];
-      if (k === 'mustChange') v = !!v; else v = v == null ? '' : String(v);
+      if (BOOLS.includes(k)) v = !!v; else v = v == null ? '' : String(v);
       if (k === 'manager' && v) { const m = resolve(w, v, ['user']); if (!m) throw new ADError(`Cannot find an object with identity: '${v}' under: '${ROOT}'.`, 'ObjectNotFound'); v = m.id; }
-      if (o[k] !== v) { o[k] = v; changed.push(k); }
+      if ((o[k] === undefined ? (BOOLS.includes(k) ? false : '') : o[k]) !== v) { o[k] = v; changed.push(k); }
     }
     if (changed.length) stamp(w, o, 'set', by, changed.join(','));
   }
@@ -294,7 +298,8 @@
     if (w.objects.some(o => normDN(o.parent) === normDN(c.dn) && lc(o.name) === lc(name))) throw new ADError('An attempt was made to add an object to the directory with a name that is already in use', 'ResourceExists');
     if (spec.pwd != null && spec.pwd !== '') { const p = passwordProblem(spec.pwd, sam); if (p) throw new ADError(PWD_MSG, 'PasswordPolicy', p); }
     if (spec.enabled && !spec.pwd) throw new ADError(PWD_MSG, 'PasswordPolicy', 'An account can\'t be enabled without a password. Add -AccountPassword.');
-    const u = { id: lc(sam), type: 'user', sam, name, given: spec.given || '', surname: spec.surname || '', display: spec.display || '', upn: spec.upn || '',
+    let id = lc(sam); if (byId(w, id)) { let n = 2; while (byId(w, id + '~' + n)) n++; id += '~' + n; } // a renamed user may still hold this id
+    const u = { id, type: 'user', sam, name, given: spec.given || '', surname: spec.surname || '', display: spec.display || '', upn: spec.upn || '',
       parent: c.dn, enabled: !!spec.enabled, locked: false, badPwd: 0, mustChange: !!spec.mustChange, pwd: spec.pwd || '', pwdSet: spec.pwd ? Date.now() : 0,
       title: spec.title || '', dept: spec.dept || '', company: spec.company || '', office: spec.office || '', phone: spec.phone || '', email: spec.email || '', desc: spec.desc || '', manager: '',
       neverExpires: false, guid: makeGuid(Math.random), sid: `${w.sidBase}-${w.rid++}`, created: Date.now(), modified: Date.now(), lastLogon: 0 };
@@ -303,6 +308,41 @@
     findGroup(w, 'Domain Users').members.push(u.id);
     stamp(w, u, 'create', by);
     return u;
+  }
+  function createGroup(w, spec, by) {
+    const c = container(w, spec.parent);
+    if (!c) throw new ADError('Directory object not found', 'ObjectNotFound');
+    const name = String(spec.name || '').trim(), sam = String(spec.sam || name).trim();
+    if (!name) throw new ADError("Cannot validate argument on parameter 'Name'. The argument is null or empty.", 'InvalidData');
+    if (w.objects.some(o => lc(o.sam) === lc(sam) || o.id === 'g:' + lc(name))) throw new ADError('The specified group already exists.', 'ResourceExists');
+    const g = { id: 'g:' + lc(name), type: 'group', name, sam, parent: c.dn, scope: spec.scope || 'Global', category: spec.category || 'Security', desc: spec.desc || '', members: [], sys: false,
+      guid: makeGuid(Math.random), sid: `${w.sidBase}-${w.rid++}`, created: Date.now(), modified: Date.now() };
+    w.objects.push(g);
+    stamp(w, g, 'create', by);
+    return g;
+  }
+  function createOU(w, spec, by) {
+    const p = container(w, spec.parent);
+    if (!p) throw new ADError('Directory object not found', 'ObjectNotFound');
+    if (p.kind !== 'ou' && p.kind !== 'domain') throw new ADError('The requested operation did not satisfy one or more constraints associated with the class of the object.', 'InvalidOperation');
+    const name = String(spec.name || '').trim();
+    if (!name) throw new ADError("Cannot validate argument on parameter 'Name'. The argument is null or empty.", 'InvalidData');
+    if (/[,+"\\<>;=#]/.test(name)) throw new ADError('An invalid dn syntax has been specified.', 'InvalidData');
+    const dn = `OU=${name},${p.dn}`;
+    if (container(w, dn) || w.objects.some(o => normDN(o.parent) === normDN(p.dn) && lc(o.name) === lc(name))) throw new ADError('An attempt was made to add an object to the directory with a name that is already in use', 'ResourceExists');
+    const c = { dn, name, kind: 'ou', desc: spec.desc || '', protect: spec.protect !== false };
+    w.containers.push(c);
+    stamp(w, c, 'create', by);
+    return c;
+  }
+  function removeContainer(w, dn, by) {
+    const c = container(w, dn);
+    if (!c) throw new ADError('Directory object not found', 'ObjectNotFound');
+    if (c.kind !== 'ou' || CONTAINERS.some(x => normDN(x[0]) === normDN(c.dn))) throw new ADError('Access is denied', 'PermissionDenied');
+    if (c.protect !== false) throw new ADError('Access is denied', 'PermissionDenied', 'It is protected from accidental deletion.');
+    for (const o of w.objects.filter(o => isUnder(o.parent, c.dn))) remove(w, o, by);
+    w.containers = w.containers.filter(x => !isUnder(x.dn, c.dn));
+    w.log.push({ t: Date.now(), op: 'delete', id: 'ou:' + lc(c.dn), by: by || 'gui' });
   }
   function remove(w, o, by) {
     need(o);
@@ -336,6 +376,29 @@
     if (w.objects.some(x => x !== o && normDN(x.parent) === normDN(c.dn) && lc(x.name) === lc(o.name))) throw new ADError('An attempt was made to add an object to the directory with a name that is already in use', 'ResourceExists');
     o.parent = c.dn; stamp(w, o, 'move', by, c.dn);
   }
+  // Rename a user (a name change after marriage, a typo...). The internal id stays put, like the objectGUID does,
+  // so group memberships, managers and tickets keep pointing at the same person.
+  function renameUser(w, o, spec, by) {
+    need(o);
+    if (o.type !== 'user') throw new ADError('The requested operation did not satisfy one or more constraints associated with the class of the object.', 'InvalidOperation');
+    if (o.sys) throw new ADError('Access is denied', 'PermissionDenied', 'Built-in accounts keep their names here.');
+    const name = String(spec.name == null ? o.name : spec.name).trim();
+    const sam = String(spec.sam == null ? o.sam : spec.sam).trim();
+    const upn = spec.upn == null ? (o.upn || '') : String(spec.upn).trim();
+    if (!name) throw new ADError("Cannot validate argument on parameter 'NewName'. The argument is null or empty.", 'InvalidData');
+    if (name.length > 64) throw new ADError('A value for the attribute was not in the acceptable range of values.', 'InvalidData', 'A full name (cn) can be at most 64 characters.');
+    if (!sam || sam.length > 20 || /["\/\\\[\]:;|=,+*?<>@]/.test(sam)) throw new ADError('The name provided is not a properly formed account name.', 'InvalidData', 'Logon names (sAMAccountName) can be at most 20 characters and can\'t use " / \\ [ ] : ; | = , + * ? < > @');
+    if (w.objects.some(x => x !== o && lc(x.sam) === lc(sam))) throw new ADError('The specified account already exists', 'ResourceExists');
+    if (upn && w.objects.some(x => x !== o && x.upn && lc(x.upn) === lc(upn))) throw new ADError('The specified account already exists', 'ResourceExists', 'Another user already has that logon name (UPN).');
+    if (w.objects.some(x => x !== o && normDN(x.parent) === normDN(o.parent) && lc(x.name) === lc(name))) throw new ADError('An attempt was made to add an object to the directory with a name that is already in use', 'ResourceExists');
+    const next = { name, sam, upn, given: spec.given == null ? (o.given || '') : String(spec.given).trim(), surname: spec.surname == null ? (o.surname || '') : String(spec.surname).trim(),
+      display: spec.display == null ? (o.display || '') : String(spec.display).trim() };
+    const changed = Object.keys(next).filter(k => (o[k] || '') !== next[k]);
+    if (!changed.length) return;
+    Object.assign(o, next);
+    if (o.dn) o.dn = `CN=${name},${o.parent}`;
+    stamp(w, o, 'rename', by, changed.join(','));
+  }
 
   function clone(w) { return JSON.parse(JSON.stringify(w)); }
   function modifiedIds(w, since) { return [...new Set(w.log.filter(e => e.t >= since && e.op !== 'read').map(e => e.id))]; }
@@ -343,6 +406,6 @@
   window.AD = {
     DOMAIN, ROOT, NETBIOS, OU, ADError, POLICY, PWD_MSG,
     lc, normDN, seed, clone, byId, findGroup, user, comp, dnOf, container, parentDN, isUnder, canonical, children, groupsOf, membersOf, primaryGroupId,
-    resolve, passwordProblem, read, unlock, setEnabled, setPassword, setAttrs, createUser, remove, addMember, removeMember, move, addComputerRaw, modifiedIds,
+    resolve, passwordProblem, read, unlock, setEnabled, setPassword, setAttrs, createUser, createGroup, createOU, removeContainer, remove, addMember, removeMember, move, renameUser, addComputerRaw, modifiedIds,
   };
 })();

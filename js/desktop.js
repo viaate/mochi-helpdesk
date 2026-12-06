@@ -67,7 +67,8 @@
     tick(); setInterval(tick, 20000);
 
     // ---------- windows ----------
-    const small = () => desk.clientWidth < 720 || desk.clientHeight < 420;
+    const MINW = 320, MINH = 200;
+    const small = () => desk.clientWidth < 560 || desk.clientHeight < 360;
     function fit(win) { // size a window from its app's preferred share of the desktop
       const dw = desk.clientWidth, dh = desk.clientHeight, [fw, fh] = win.app.size || [0.7, 0.75];
       win.w = Math.min(dw - 20, Math.round(dw * fw)); win.h = Math.min(dh - 20, Math.round(dh * fh));
@@ -78,58 +79,130 @@
       const el = win.el;
       if (!win.max && !small() && !win.sized) fit(win);
       if (win.max || small()) { el.classList.add('max'); el.style.left = '0px'; el.style.top = '0px'; el.style.width = '100%'; el.style.height = '100%'; }
-      else { el.classList.remove('max'); el.style.left = win.x + 'px'; el.style.top = win.y + 'px'; el.style.width = win.w + 'px'; el.style.height = win.h + 'px'; }
+      else {
+        el.classList.remove('max');
+        win.w = Math.max(MINW, Math.min(win.w, desk.clientWidth)); win.h = Math.max(MINH, Math.min(win.h, desk.clientHeight));
+        el.style.left = win.x + 'px'; el.style.top = win.y + 'px'; el.style.width = win.w + 'px'; el.style.height = win.h + 'px';
+      }
       el.querySelector('.w11-wmax').innerHTML = win.max ? ICONS.restore : ICONS.max;
       el.querySelector('.w11-wmax').setAttribute('aria-label', win.max ? 'Restore' : 'Maximize');
     }
-    function focus(id) {
+    function focus(id, top) {
       active = id;
       for (const k in W) W[k].el.classList.toggle('inactive', k !== id);
-      if (id && W[id]) { W[id].el.style.zIndex = ++z; if (W[id].app.onFocus) W[id].app.onFocus(); }
+      if (id && W[id]) {
+        const w = W[id];
+        w.el.style.zIndex = ++z;
+        // dialog boxes that belong to this window stay on top of it (the one you clicked goes on top)
+        w.owned = (w.owned || []).filter(o => o.isConnected);
+        for (const o of w.owned) if (o !== top) o.style.zIndex = ++z;
+        if (top && top.isConnected) top.style.zIndex = ++z;
+        if (w.app.onFocus) w.app.onFocus();
+      }
       syncTaskbar();
     }
+    function own(id, el) { // a dialog box that belongs to window `id`
+      const w = W[id]; if (!w) { winsEl.appendChild(el); return; }
+      w.owned = (w.owned || []).filter(o => o.isConnected);
+      w.owned.push(el);
+      winsEl.appendChild(el);
+      el.addEventListener('pointerdown', () => focus(id, el), true);
+      el.style.zIndex = ++z;
+      if (active !== id) focus(id, el);
+    }
+    function showOwned(w, on) { for (const o of (w.owned || [])) if (o.isConnected) o.classList.toggle('w11-hid', !on); }
     function syncTaskbar() {
       root.querySelectorAll('.w11-app').forEach(b => {
         const w = W[b.dataset.app];
         b.classList.toggle('open', !!(w && w.open)); b.classList.toggle('active', !!(w && w.open && !w.min && active === b.dataset.app));
       });
     }
+
+    // Windows Snap: drag a window's title bar to an edge of the screen
+    const snapEl = document.createElement('div'); snapEl.className = 'w11-snap'; snapEl.hidden = true; desk.insertBefore(snapEl, winsEl);
+    function snapZone(px, py) { // pointer position inside the desktop -> [fx, fy, fw, fh] or 'max' or null
+      const dw = desk.clientWidth, dh = desk.clientHeight, E = 8, C = 60;
+      const L = px <= E, R = px >= dw - E, T = py <= E;
+      if ((L || R) && (py < C || py > dh - C)) return [L ? 0 : 0.5, py < C ? 0 : 0.5, 0.5, 0.5];
+      if (T && (px < C || px > dw - C)) return [px < C ? 0 : 0.5, 0, 0.5, 0.5];
+      if (T) return 'max';
+      if (L) return [0, 0, 0.5, 1];
+      if (R) return [0.5, 0, 0.5, 1];
+      return null;
+    }
+    function showSnap(z) {
+      if (!z) { snapEl.hidden = true; return; }
+      const dw = desk.clientWidth, dh = desk.clientHeight, [fx, fy, fw, fh] = z === 'max' ? [0, 0, 1, 1] : z;
+      snapEl.hidden = false;
+      Object.assign(snapEl.style, { left: dw * fx + 6 + 'px', top: dh * fy + 6 + 'px', width: dw * fw - 12 + 'px', height: dh * fh - 12 + 'px' });
+    }
+
     function create(app) {
       const el = document.createElement('div');
       el.className = 'w11-win';
-      el.innerHTML = `<div class="w11-wt"><i class="w11-wi">${app.icon}</i><span class="w11-wtitle">${esc(app.title)}</span><button class="w11-wbtn w11-wmin" aria-label="Minimize">${ICONS.min}</button><button class="w11-wbtn w11-wmax" aria-label="Maximize">${ICONS.max}</button><button class="w11-wbtn w11-wclose" aria-label="Close">${ICONS.close}</button></div><div class="w11-wb"></div><span class="w11-grip"></span>`;
+      el.innerHTML = `<div class="w11-wt"><i class="w11-wi">${app.icon}</i><span class="w11-wtitle">${esc(app.title)}</span><button class="w11-wbtn w11-wmin" aria-label="Minimize">${ICONS.min}</button><button class="w11-wbtn w11-wmax" aria-label="Maximize">${ICONS.max}</button><button class="w11-wbtn w11-wclose" aria-label="Close">${ICONS.close}</button></div><div class="w11-wb"></div>` +
+        ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(d => `<span class="w11-rz w11-rz-${d}" data-rz="${d}"></span>`).join('');
       winsEl.appendChild(el);
-      const win = { app, el, body: el.querySelector('.w11-wb'), w: 0, h: 0, x: 0, y: 0, max: false, min: false, open: false, sized: false };
+      const win = { app, el, body: el.querySelector('.w11-wb'), w: 0, h: 0, x: 0, y: 0, max: false, min: false, open: false, sized: false, owned: [] };
       W[app.id] = win;
       el.addEventListener('pointerdown', () => { if (active !== app.id) focus(app.id); }, true);
       el.querySelector('.w11-wmin').addEventListener('click', () => minimize(app.id));
-      el.querySelector('.w11-wmax').addEventListener('click', () => { win.max = !win.max; place(win); });
+      el.querySelector('.w11-wmax').addEventListener('click', () => { win.max = !win.max; win.pre = null; place(win); });
       el.querySelector('.w11-wclose').addEventListener('click', () => close(app.id));
-      // drag by the title bar
+      // drag by the title bar (and snap to the edges)
       const bar = el.querySelector('.w11-wt');
-      bar.addEventListener('dblclick', e => { if (e.target.closest('.w11-wbtn')) return; win.max = !win.max; place(win); });
+      bar.addEventListener('dblclick', e => { if (e.target.closest('.w11-wbtn')) return; win.max = !win.max; win.pre = null; place(win); });
       bar.addEventListener('pointerdown', e => {
         if (e.target.closest('.w11-wbtn') || e.button !== 0 || small()) return;
-        const sx = e.clientX, sy = e.clientY;
-        if (win.max) { // drag a maximized window: restore it under the pointer
-          const r = desk.getBoundingClientRect(); win.max = false; win.x = Math.round(sx - r.left - win.w / 2); win.y = 0; place(win);
-        }
-        const ox = win.x, oy = win.y;
+        const r = desk.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+        let started = false, ox = win.x, oy = win.y, zone = null;
         bar.setPointerCapture(e.pointerId);
-        const mv = ev => { win.x = Math.round(Math.min(desk.clientWidth - 80, Math.max(-win.w + 120, ox + ev.clientX - sx))); win.y = Math.round(Math.min(desk.clientHeight - 32, Math.max(0, oy + ev.clientY - sy))); place(win); };
-        const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+        const mv = ev => {
+          if (!started) {
+            if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 4) return;
+            started = true;
+            if (win.max || win.pre) { // dragging a maximized or snapped window: restore its size under the pointer
+              const fx = (sx - r.left - win.x) / (win.max ? desk.clientWidth : win.w);
+              if (win.pre) { win.w = win.pre.w; win.h = win.pre.h; win.pre = null; }
+              win.max = false; win.x = Math.round(sx - r.left - win.w * Math.min(Math.max(fx, 0.1), 0.9)); win.y = Math.max(0, Math.round(sy - r.top - 14));
+              place(win); ox = win.x; oy = win.y;
+            }
+            el.classList.add('dragging');
+          }
+          win.x = Math.round(Math.min(desk.clientWidth - 80, Math.max(-win.w + 120, ox + ev.clientX - sx)));
+          win.y = Math.round(Math.min(desk.clientHeight - 32, Math.max(0, oy + ev.clientY - sy)));
+          place(win);
+          zone = snapZone(ev.clientX - r.left, ev.clientY - r.top); showSnap(zone);
+        };
+        const up = () => {
+          bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+          el.classList.remove('dragging'); showSnap(null);
+          if (!started || !zone) return;
+          const pre = { w: win.w, h: win.h };
+          if (zone === 'max') { win.max = true; place(win); }
+          else { tile(app.id, ...zone); }
+          win.pre = pre;
+        };
         bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
       });
-      // resize from the bottom-right corner
-      const grip = el.querySelector('.w11-grip');
-      grip.addEventListener('pointerdown', e => {
-        if (win.max || small()) return;
-        e.preventDefault(); grip.setPointerCapture(e.pointerId);
-        const sx = e.clientX, sy = e.clientY, ow = win.w, oh = win.h;
-        const mv = ev => { win.w = Math.max(320, ow + ev.clientX - sx); win.h = Math.max(220, oh + ev.clientY - sy); place(win); };
-        const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); };
-        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
-      });
+      // resize from any edge or corner
+      el.querySelectorAll('.w11-rz').forEach(h => h.addEventListener('pointerdown', e => {
+        if (win.max || small() || e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+        const d = h.dataset.rz, sx = e.clientX, sy = e.clientY, o = { x: win.x, y: win.y, w: win.w, h: win.h };
+        const dw = desk.clientWidth, dh = desk.clientHeight;
+        win.pre = null; el.classList.add('dragging');
+        const mv = ev => {
+          const dx = ev.clientX - sx, dy = ev.clientY - sy;
+          if (d.includes('e')) win.w = Math.max(MINW, Math.min(dw - o.x, o.w + dx));
+          if (d.includes('s')) win.h = Math.max(MINH, Math.min(dh - o.y, o.h + dy));
+          if (d.includes('w')) { const nx = Math.max(0, Math.min(o.x + o.w - MINW, o.x + dx)); win.w = o.w + (o.x - nx); win.x = nx; }
+          if (d.includes('n')) { const ny = Math.max(0, Math.min(o.y + o.h - MINH, o.y + dy)); win.h = o.h + (o.y - ny); win.y = ny; }
+          place(win);
+        };
+        const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); el.classList.remove('dragging'); };
+        h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      }));
       return win;
     }
     function open(id, arg) {
@@ -138,12 +211,20 @@
       closeStart();
       const win = W[id] || create(app);
       if (!win.mounted) { app.mount(win.body, api); win.mounted = true; }
-      win.open = true; win.min = false; win.el.hidden = false; place(win); focus(id);
+      win.open = true; win.min = false; win.el.hidden = false; showOwned(win, true); place(win); focus(id);
       if (app.onOpen) app.onOpen(arg);
       return win;
     }
-    function minimize(id) { const w = W[id]; if (!w) return; w.min = true; w.el.hidden = true; const next = Object.keys(W).filter(k => W[k].open && !W[k].min).sort((a, b) => W[b].el.style.zIndex - W[a].el.style.zIndex)[0]; focus(next || null); }
-    function close(id) { const w = W[id]; if (!w) return; w.open = false; w.min = false; w.el.hidden = true; if (w.app.onClose) w.app.onClose(); const next = Object.keys(W).filter(k => W[k].open && !W[k].min)[0]; focus(next || null); }
+    function topWindow() { return Object.keys(W).filter(k => W[k].open && !W[k].min).sort((a, b) => W[b].el.style.zIndex - W[a].el.style.zIndex)[0] || null; }
+    function minimize(id) { const w = W[id]; if (!w) return; w.min = true; w.el.hidden = true; showOwned(w, false); focus(topWindow()); }
+    function close(id) {
+      const w = W[id]; if (!w) return;
+      w.open = false; w.min = false; w.el.hidden = true;
+      if (w.app.onClose) w.app.onClose();
+      for (const o of (w.owned || [])) o.remove();
+      w.owned = [];
+      focus(topWindow());
+    }
     // Snap a window to part of the screen (fractions of the desktop), like Windows Snap.
     function tile(id, fx, fy, fw, fh) {
       const w = W[id]; if (!w) return;
@@ -210,7 +291,7 @@
     root.querySelector('.w11-icons').addEventListener('keydown', e => { const d = e.target.closest('.w11-dicon'); if (d && e.key === 'Enter') open(d.dataset.app); });
 
     const api = {
-      open, close, minimize, focus, setTitle, closeStart, tile,
+      open, close, minimize, focus, setTitle, closeStart, tile, own,
       layer: root.querySelector('.w11-layer'),
       isOpen: id => !!(W[id] && W[id].open && !W[id].min),
       active: () => active,

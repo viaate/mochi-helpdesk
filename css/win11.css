@@ -35,11 +35,14 @@
 .w11-windows { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .w11-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .w11-layer > * { pointer-events: auto; }
-.w11-win { position: absolute; display: flex; flex-direction: column; pointer-events: auto; background: #f3f3f3; border: 1px solid rgba(0, 0, 0, .2); border-radius: 8px; overflow: hidden;
+.w11-win { position: absolute; display: flex; flex-direction: column; pointer-events: auto; background: #f3f3f3; border: 1px solid rgba(0, 0, 0, .2); border-radius: 8px;
   box-shadow: 0 32px 64px rgba(0, 0, 0, .28), 0 2px 21px rgba(0, 0, 0, .22); animation: w11open .17s cubic-bezier(.1, .9, .2, 1); }
 @keyframes w11open { from { transform: scale(.96); opacity: 0; } }
 .w11-win.inactive { box-shadow: 0 16px 32px rgba(0, 0, 0, .16), 0 1px 8px rgba(0, 0, 0, .14); }
 .w11-win.max { border-radius: 0; border: 0; }
+.w11-win:not(.max) .w11-wt { border-radius: 7px 7px 0 0; }
+.w11-win:not(.max) .w11-wb { border-radius: 0 0 7px 7px; }
+.w11-win:not(.max) .w11-wclose { border-radius: 0 7px 0 0 !important; }
 .w11-wt { flex: none; display: flex; align-items: center; height: 32px; background: #eef1f6; }
 .w11-win.inactive .w11-wt { background: #f3f3f3; }
 .w11-wi { flex: none; width: 16px; height: 16px; margin: 0 10px 0 14px; }
@@ -54,8 +57,22 @@
 .w11-wclose:active { background: #c83c31 !important; color: #fff !important; }
 .w11-win.inactive .w11-wbtn { color: #8a8a8a !important; }
 .w11-wb { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #fff; }
-.w11-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; z-index: 3; }
-.w11-win.max .w11-grip { display: none; }
+/* resize from any edge or corner (like real Windows) */
+.w11-rz { position: absolute; z-index: 5; touch-action: none; }
+.w11-rz-n, .w11-rz-s { left: 12px; right: 12px; height: 10px; cursor: ns-resize; }
+.w11-rz-n { top: -7px; } .w11-rz-s { bottom: -7px; }
+.w11-rz-e, .w11-rz-w { top: 12px; bottom: 12px; width: 10px; cursor: ew-resize; }
+.w11-rz-e { right: -7px; } .w11-rz-w { left: -7px; }
+.w11-rz-ne, .w11-rz-nw, .w11-rz-se, .w11-rz-sw { width: 16px; height: 16px; z-index: 6; }
+.w11-rz-ne { top: -8px; right: -8px; cursor: nesw-resize; } .w11-rz-sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.w11-rz-nw { top: -8px; left: -8px; cursor: nwse-resize; } .w11-rz-se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+.w11-win.max .w11-rz { display: none; }
+.w11-win.dragging { animation: none; }
+.w11-win.dragging .w11-wb { pointer-events: none; }
+.w11-hid { display: none !important; }
+/* Snap preview while dragging a window to an edge */
+.w11-snap { position: absolute; z-index: 1; pointer-events: none; border-radius: 8px; background: rgba(255, 255, 255, .28); border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 8px 24px rgba(0, 0, 0, .2); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); transition: left .12s, top .12s, width .12s, height .12s; }
 
 /* ---------- taskbar ---------- */
 .w11-taskbar { position: relative; z-index: 4; flex: none; height: 48px; display: flex; align-items: center; justify-content: center;
