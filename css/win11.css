@@ -148,7 +148,7 @@
 .term .com { color: #13a10e; } .term .num { color: #f2f2f2; } .term .op { color: #767676; } .term .arg { color: #eeedf0; }
 
 /* ---------- Mochi IT Wiki, in an Edge-style window ---------- */
-.wk { position: absolute; inset: 0; display: flex; flex-direction: column; background: #f7f7f7; }
+.wk { position: absolute; inset: 0; display: flex; flex-direction: column; background: #f7f7f7; container-type: inline-size; }
 .wk-page { user-select: text; }
 .wk-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 42px; padding: 0 8px; background: #f7f7f7; border-bottom: 1px solid #e5e5e5; }
 .wk-bar button { width: 34px; height: 32px; display: grid !important; place-items: center; color: #1a1a1a; }
@@ -236,10 +236,17 @@
 .win11 .wk-page .code .copy { position: absolute; top: 6px; right: 6px; padding: 3px 11px; font: 800 12px var(--ui); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 2px 0 #120c1a; cursor: pointer; transform: none; }
 .win11 .wk-page .code .copy:hover { background: var(--pink2); }
 
+/* a narrow wiki window: the menu becomes a row of tabs along the top */
+@container (max-width: 660px) {
+  .wk-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .wk-nav { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 2.5px solid var(--ink); scrollbar-width: thin; }
+  .wk-brand { display: none; }
+  .wk-nav a { flex: none; margin: 0; padding: 5px 11px; white-space: nowrap; background: #fff; border-color: #f3c6d8; }
+  .wk-page { padding: 16px 16px 30px; }
+  .wk-kiwi { width: 50px; height: 66px; }
+  .wk-page h1 { font-size: 23px; }
+}
 @media (max-width: 760px) {
-  .wk-main { grid-template-columns: 1fr; }
-  .wk-nav { display: none; }
-  .wk-page { padding: 16px 18px 30px; }
   .wk-ways { flex-direction: column; }
   .w11-sfoot { padding: 0 24px; }
   .w11-spinned, .w11-sresults { padding: 6px 14px 10px; }
