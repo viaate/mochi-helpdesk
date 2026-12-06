@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mochi Help Desk</title>
+<meta name="description" content="A free, cozy IT help desk training game. Walk around a cute cafe office, take tickets from coworkers, and fix them on a pretend Active Directory server with real PowerShell commands.">
+<meta name="theme-color" content="#2f2340">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='19' rx='13' ry='10' fill='%23ffd1e1' stroke='%234a3352' stroke-width='2.5'/%3E%3Ccircle cx='11.5' cy='18' r='1.6' fill='%234a3352'/%3E%3Ccircle cx='20.5' cy='18' r='1.6' fill='%234a3352'/%3E%3Cpath d='M14 21.5q2 1.6 4 0' stroke='%234a3352' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='8.5' cy='21' r='1.6' fill='%23ff8fb7'/%3E%3Ccircle cx='23.5' cy='21' r='1.6' fill='%23ff8fb7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Nunito:wght@600;700;800;900&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/win11.css">
+<link rel="stylesheet" href="css/aduc-legacy.css">
+</head>
+<body>
+<canvas id="world" aria-label="The Mochi Co. office"></canvas>
+
+<div id="hud" hidden>
+  <div class="quest"><p id="q-ch"></p><p id="q-text"></p></div>
+  <div class="me">
+    <p id="lvl-name"></p>
+    <div class="xp" aria-hidden="true"><i id="xp-bar"></i></div>
+    <span id="xp-num"></span>
+  </div>
+  <button id="guide-btn" hidden aria-label="Open the guide for this ticket (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#fff" stroke="#4a3352" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#4a3352" stroke-width="1.8"/></svg><span>Guide</span></button>
+  <button id="menu-btn" aria-label="Open menu">&#9776;</button>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="dialog" hidden aria-live="polite">
+  <p class="dname"></p>
+  <p class="dtext"></p>
+  <div class="dchoices"></div>
+  <span class="dnext" aria-hidden="true">&#9660;</span>
+</div>
+
+<div id="touch" hidden>
+  <div class="pad">
+    <button data-dir="up" aria-label="Up">&#9650;</button>
+    <button data-dir="left" aria-label="Left">&#9664;</button>
+    <button data-dir="right" aria-label="Right">&#9654;</button>
+    <button data-dir="down" aria-label="Down">&#9660;</button>
+    <button data-dir="up left" class="dg" aria-label="Up and left">&#9700;</button>
+    <button data-dir="up right" class="dg" aria-label="Up and right">&#9701;</button>
+    <button data-dir="down left" class="dg" aria-label="Down and left">&#9699;</button>
+    <button data-dir="down right" class="dg" aria-label="Down and right">&#9698;</button>
+  </div>
+  <div class="ab">
+    <button class="b" aria-label="B: run">B</button>
+    <button class="a" aria-label="A: talk">A</button>
+  </div>
+</div>
+
+<div id="console" hidden>
+  <div class="monitor">
+    <div class="bezel">
+      <span class="brand">mochi&#9825;book</span>
+      <button class="note-toggle">Ticket note</button>
+      <button class="logoff">Leave computer</button>
+    </div>
+    <div class="screen">
+      <div class="w11-root"></div>
+      <aside class="sticky"></aside>
+    </div>
+  </div>
+</div>
+
+<div id="modal-layer"></div>
+
+<noscript><p class="nojs">Mochi Help Desk needs JavaScript turned on.</p></noscript>
+
+<script src="js/ad.js"></script>
+<script src="js/ps.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
+<script src="js/tickets.js"></script>
+<script src="js/aduc.js"></script>
+<script src="js/desktop.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
