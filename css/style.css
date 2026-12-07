@@ -13,7 +13,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font-family: var(--ui); -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font-family: var(--ui); font-variant-ligatures: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
 #world { position: fixed; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 h1, h2, h3 { font-family: var(--pix); font-weight: 700; line-height: 1.15; }
 h2 { font-size: 26px; margin: 0 0 10px; }

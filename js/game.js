@@ -17,7 +17,8 @@
     const doIt = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked: keep playing */ } };
     clearTimeout(saveT); if (now) doIt(); else saveT = setTimeout(doIt, 400);
   }
-  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, final: false, job: null, walk: null, call: null, answers: null, shifts: 0, seenApps: [], talks: {} }; }
+  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, final: false, job: null, walk: null, call: null, answers: null, shifts: 0, seenApps: [], talks: {},
+    coins: 0, earned: 0, inv: {}, certs: {}, retake: {}, streak: 0, quiz: { tokens: 1, seen: [] }, buff: null, wall: null }; }
 
   // ---------------- sound ----------------
   let AC = null;
@@ -36,6 +37,7 @@
     open: () => { beep(520, 0.06, 'triangle', 0.05); beep(780, 0.08, 'triangle', 0.05, 0.05); },
     bad: () => { beep(220, 0.12, 'sawtooth', 0.03); beep(180, 0.16, 'sawtooth', 0.03, 0.1); },
     win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.14, 'square', 0.035, i * 0.09)),
+    coin: () => { beep(988, 0.05, 'square', 0.03); beep(1319, 0.16, 'square', 0.03, 0.05); },
   };
 
   // ---------------- cast ----------------
@@ -224,6 +226,10 @@
     $('#lvl-name').textContent = `${S.player.name} · ${jobNow()}`;
     $('#xp-bar').style.width = ((S.xp % LV) / LV * 100) + '%';
     $('#xp-num').textContent = `Lv ${lv} · ${S.xp} XP`;
+    $('#coin-num').textContent = S.coins || 0;
+    $('#buff').hidden = S.buff !== 'latte';
+    // a "?" over Kiwi's pop quiz board when a question is waiting
+    W.marks = S.quiz && S.quiz.tokens > 0 && S.intro ? [{ x: 12 * 16 - 8, y: 2 * 16 + 6, kind: '?' }] : [];
     // bubbles and sparkles in the world
     const walkDone = kind === 'walk' && S.walk && S.walk.found.length >= t.spots.length;
     for (const n of W.npcs) {
@@ -245,7 +251,7 @@
     // The pink arrow over your head: a security walk hint (or, with the on-call pager, wherever the ticket needs you).
     let ptr = null;
     if (walkOn() && S.walk.arrow) { const s = t.spots.find(x => x.id === S.walk.arrow && !S.walk.found.includes(x.id)); if (s) ptr = { x: s.prop.x, y: s.prop.y }; }
-    else if (window.MOCHI_PAGER) ptr = window.MOCHI_PAGER(t, kind);
+    else ptr = pagerTarget(t, kind);
     W.pointer = ptr;
   }
   // the phone rings a little tune every few seconds until you answer
@@ -342,10 +348,13 @@
     if (f.furn) {
       if (f.furn.id === 'mydesk') return useComputer('DC01');
       if (f.furn.id === 'phone') return answerPhone();
+      if (f.furn.id === 'vending') return say(['Byte Mart: the tech vending machine. It hums a happy little jingle.'], () => openShop());
+      if (f.furn.id === 'catbed' && owns('tofu') && S.tofu !== false) return say(['Tofu\'s bed. It\'s empty: Tofu is busy following you around. Purr.']);
       const m = PC_AT[f.furn.id], t = cur();
       if (m && t && t.kind === 'pc' && t.machine === m && S.phase === 'active') return useComputer(m);
       return say([THINGS[f.furn.id] || 'Nothing special here.']);
     }
+    if (f.decor && f.decor.k === 'board' && S.intro) return popQuiz();
     if (f.decor) return say([DECOR_TEXT[f.decor.k] || '...']);
     if (f.door) return say(['It\'s chilly outside. Tickets first, then mochi!']);
   }
@@ -354,6 +363,7 @@
     machine = machine || 'DC01';
     SFX.open();
     if (t && S.phase === 'active' && kind !== 'walk') {
+      if (kind === 'pc' && machine === 'DC01' && owns('quickassist')) return say([{ who: '', text: `This ticket is on ${t.machine}: ${t.where}. You have Quick Assist, so you can connect from here!`, choices: [{ label: 'Connect with Quick Assist', then: () => quickAssist(t) }, { label: 'Open DC01 instead', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }, { label: 'Never mind' }] }]);
       if (kind === 'pc' && machine === 'DC01') return say([{ who: '', text: `This ticket gets fixed on ${t.machine}: ${t.where}. Go sit there!`, choices: [{ label: 'On my way' }, { label: 'Open DC01 anyway', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }] }]);
       return openConsole({ mode: 'ticket', t, machine });
     }
@@ -535,6 +545,7 @@
       const apps = APPS(machine); CON.appIds[machine] = apps.map(a => a.id);
       const user = machine === 'DC01' ? 'MOCHI\\Administrator' : 'MOCHI\\' + ((conWorld().pcs[machine] || {}).user || 'user');
       d = CON.desks[machine] = { root, api: window.DESK.mount(root, { apps, user, onSignOut: () => closeConsole(), recommended: () => recFor(machine) }) };
+      applyWall();
       // Tools that aren't pinned stay off the taskbar until they're open, like a real taskbar.
       if (machine === 'DC01') root.querySelectorAll('.w11-tb.w11-app').forEach(b => { if (DC_EXTRA.includes(b.dataset.app)) { b.classList.add('w11-hidapp'); b.hidden = true; } });
     }
@@ -601,7 +612,15 @@
       <div class="nbtns">${canCheck ? '<button data-n="check" class="chk">Check my work \u2713</button>' : ''}<button data-n="guide">Open guide</button><button data-n="reset">Reset</button></div>
       <button class="resolve" data-n="resolve">Resolve ticket \u2661</button>`;
   }
-  function renderNote() { $('aside.sticky').innerHTML = noteHTML(); }
+  // VM checkpoints (from Byte Mart): save the server as it is now, and go back to it later.
+  const cpKey = () => CON.mode + ':' + (CON.t ? CON.t.id : 'sandbox') + ':' + (CON.mode === 'ticket' ? S.start : CON.mode === 'practice' ? CON.practice.start : 0);
+  function cpHTML() {
+    if (CON.t && (kindOf(CON.t) === 'call')) return '';
+    const n = count('checkpoint'), has = CON.cp && CON.cp.key === cpKey();
+    if (!n && !has) return '';
+    return `<div class="cpbox"><p class="need-h">VM checkpoint</p><div class="nbtns">${n ? `<button data-n="cpsave" title="Uses one checkpoint">Save checkpoint (${n} left)</button>` : ''}${has ? `<button data-n="cpload">Apply checkpoint <small>${esc(new Date(CON.cp.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}</small></button>` : ''}</div></div>`;
+  }
+  function renderNote() { $('aside.sticky').innerHTML = noteHTML() + cpHTML(); }
   function cmodal(html) {
     const old = $('#console .cmodal'); if (old) old.remove();
     const m = document.createElement('div'); m.className = 'cmodal'; m.innerHTML = `<div class="card">${html}</div>`;
@@ -615,6 +634,21 @@
     if (k === 'guide') return CON.desk.open('wiki', 'ticket');
     if (k === 'wiki') return CON.desk.open('wiki', 'home');
     if (k === 'check') return quickCheck();
+    if (k === 'cpsave') {
+      if (!count('checkpoint')) return;
+      S.inv.checkpoint--; CON.cp = { key: cpKey(), world: JSON.parse(JSON.stringify(conWorld())), at: Date.now() };
+      save(true); renderNote(); SFX.ok(); toast('Checkpoint saved. Try anything: Apply checkpoint puts every computer back the way it is right now.');
+      return;
+    }
+    if (k === 'cpload') {
+      if (!CON.cp || CON.cp.key !== cpKey()) return;
+      const w = JSON.parse(JSON.stringify(CON.cp.world));
+      if (CON.mode === 'ticket') S.world = w; else if (CON.mode === 'practice') CON.practice.world = w; else S.sandbox = w;
+      save(true); closeAppDialogs(); renderApps(); renderNote(); SFX.ok();
+      if (CON.ps) tprint('[Applied the VM checkpoint: the server is back to how it was then]', 'hint');
+      toast('Checkpoint applied. Everything after it is undone.');
+      return;
+    }
     if (k === 'phone') return closeConsole(() => answerPhone());
     if (k === 'reset') {
       const m = cmodal(`<h2>Reset the ${CON.machine === 'DC01' ? 'server' : 'PC'}?</h2><p>This puts everything back the way it was when ${CON.mode === 'sandbox' ? 'the practice server was new' : 'you took this ticket'}. Everything you changed is undone.</p><div class="row end"><button data-x="no">Keep my changes</button><button class="pri" data-x="yes">Reset it</button></div>`);
@@ -681,9 +715,18 @@
     } catch (e) { console.error(e); out.push('(Kiwi\'s checker hiccuped: ' + e.message + ')'); }
     CON.checking = false; onChanged(); renderApps(); SFX.ok();
     const m = cmodal(`<h2>Check my work</h2><p class="muted">Kiwi's checker looked at ${esc(kindOf(t) === 'pc' ? t.machine : 'DC01')} for you${cmds.length ? ' with the same PowerShell commands a pro would use' : ''}. That counts as checking your work, as long as you don't change anything afterward.</p>
-      <pre class="qc">${esc(out.join('\n'))}</pre>
+      <pre class="qc">${esc(out.join('\n'))}</pre>${duckHTML(t)}
       <div class="row end"><button data-x="no">Back to work</button><button class="pri" data-x="go">Looks right: resolve \u2661</button></div>`);
     m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; m.remove(); if (b.dataset.x === 'go') resolveForm(); });
+  }
+  // The rubber duck (from Byte Mart) looks at the ticket's checklist with you.
+  function duckHTML(t) {
+    if (!owns('duck')) return '';
+    let items = [];
+    try { items = TK.grade(t, conWorld(), { start: conStart(), answers: [] }).items.filter(i => !i.finding); } catch (e) { return ''; }
+    const left = items.filter(i => !i.ok).length;
+    return `<div class="duckbox"><i>${SH.ICON.duck}</i><div><p><b>Your duck says:</b> ${left ? `${left} thing${left > 1 ? 's' : ''} still to do. Quack!` : 'Everything on the ticket looks done. Quack quack!'}</p>
+      <ul>${items.map(i => `<li class="${i.ok ? 'ok' : 'no'}"><b>${i.ok ? '✓' : '✗'}</b> ${esc(i.ok ? i.label : i.fail)}</li>`).join('')}</ul>${t.findings && t.findings.length ? '<p class="muted small">Then answer the "what did you find?" questions when you resolve.</p>' : ''}</div></div>`;
   }
   // Resolve: answer what you found (if the ticket asks), then grade right away. No typing: the note writes itself.
   function resolveForm() {
@@ -724,7 +767,7 @@
       ${n.did.length ? `<p class="an-h">Did</p><ul>${n.did.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${n.checked.length ? `<p class="an-h">Checked</p><p>${esc(n.checked.join(', '))}</p>` : ''}</details>`;
   }
-  function resultHTML(t, r, note, xp, buttons) {
+  function resultHTML(t, r, note, xp, buttons, pay) {
     const k = kindOf(t), labels = r.labels || ['Fixed it', 'Checked your work', 'Tidy'], stars = [r.fixed, r.verified, r.tidy];
     const place = k === 'pc' ? t.machine : 'DC01';
     const sub = k === 'walk' ? 'Kiwi checked every spot.' : k === 'call' ? 'Kiwi listened in on the call.' : r.fixed ? `Kiwi's grader checked ${place} and everything is right.` : `Kiwi's grader checked ${place}. Some things still need fixing:`;
@@ -733,7 +776,7 @@
       ${r.fixed ? `<div class="stars">${labels.map((l, i) => `<span class="${stars[i] ? 'got' : ''}"><i>\u2605</i>${esc(l)}</span>`).join('')}</div>` : ''}
       ${starTips(t, r).map(x => `<p class="tip">\u2661 ${esc(x)}</p>`).join('')}
       ${r.fixed ? noteBox(t, note) : ''}
-      ${r.fixed && xp ? `<p class="xp">+${xp} XP</p>` : ''}
+      ${r.fixed && pay ? payHTML(xp, pay) : r.fixed && xp ? `<p class="xp">+${xp} XP</p>` : ''}
       <div class="row end">${buttons}</div></div>`;
   }
   const ticketXp = r => r.fixed ? 100 + (r.verified ? 25 : 0) + (r.tidy ? 25 : 0) : 0;
@@ -743,10 +786,11 @@
     const r = TK.grade(t, w, ctx);
     const stars = [r.fixed, r.verified, r.tidy];
     const shift = CON.mode === 'practice' && CON.practice.shift;
-    const xp = !r.fixed ? 0 : CON.mode === 'ticket' ? ticketXp(r) : shift ? 30 + 10 * stars.filter(Boolean).length : 0;
+    const xp = !r.fixed ? 0 : xpWith(CON.mode === 'ticket' ? ticketXp(r) : shift ? 30 + 10 * stars.filter(Boolean).length : 0);
+    const pay = CON.mode === 'ticket' || shift ? payFor(r, shift) : null;
     const btns = !r.fixed ? '<button class="pri" data-x="back">Keep working</button>' : CON.mode === 'ticket' ? '<button class="pri" data-x="done">Yay! Back to the office</button>'
       : shift ? '<button data-x="done">End my shift</button><button class="pri" data-x="next">Next ticket \u2192</button>' : '<button class="pri" data-x="done">Nice! Close</button>';
-    const m = cmodal(resultHTML(t, r, TK.noteFor(t, w, start, ctx), xp, btns));
+    const m = cmodal(resultHTML(t, r, TK.noteFor(t, w, start, ctx), xp, btns, pay));
     if (r.fixed) { SFX.win(); confetti(m); } else SFX.bad();
     m.addEventListener('click', e => {
       const b = e.target.closest('[data-x]'); if (!b) return;
@@ -754,36 +798,43 @@
       if (b.dataset.x === 'back') return;
       if (CON.mode === 'practice') {
         const best = S.done[t.id]; if (best) best.stars = best.stars.map((s, i) => s || stars[i]);
-        if (shift) { S.xp += xp; S.shifts = (S.shifts || 0) + 1; }
+        if (shift) { collect(xp, pay); S.shifts = (S.shifts || 0) + 1; }
         save(true); hud();
         if (b.dataset.x === 'next') return startShift();
         return closeConsole();
       }
-      finishTicket(t, stars, xp);
+      finishTicket(t, stars, xp, pay);
     });
   }
   // Results for tickets that don't happen on a computer (the security walk, phone calls).
   function worldResult(t, r) {
-    const stars = [r.fixed, r.verified, r.tidy], xp = ticketXp(r);
+    const stars = [r.fixed, r.verified, r.tidy], xp = xpWith(ticketXp(r)), pay = payFor(r, false);
     const note = TK.noteFor(t, S.world || { log: [] }, S.start, { walk: S.walk, call: S.call });
-    const m = modal(resultHTML(t, r, note, xp, r.fixed ? '<button class="pri" data-x="done">Yay!</button>' : '<button class="pri" data-x="back">Keep going</button>'), 'wide');
+    const m = modal(resultHTML(t, r, note, xp, r.fixed ? '<button class="pri" data-x="done">Yay!</button>' : '<button class="pri" data-x="back">Keep going</button>', pay), 'wide');
     if (r.fixed) { SFX.win(); confetti(m); } else SFX.bad();
-    m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; m.close(); if (b.dataset.x === 'done') finishTicket(t, stars, xp); });
+    m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; m.close(); if (b.dataset.x === 'done') finishTicket(t, stars, xp, pay); });
   }
-  function finishTicket(t, stars, xp) {
+  function finishTicket(t, stars, xp, pay) {
     S.done[t.id] = { stars, at: Date.now() };
-    S.xp += xp; S.ti++; S.phase = 'todo'; S.world = null; S.start = 0; S.walk = null; S.call = null; S.answers = null;
+    collect(xp, pay); S.ti++; S.phase = 'todo'; S.world = null; S.start = 0; S.walk = null; S.call = null; S.answers = null;
     const chDone = TK.LIST.filter(x => x.ch === t.ch).every(x => S.done[x.id]);
     save(true);
     const who = t.thanksWho || npcName(t.npc);
     const after = () => {
       hud();
-      say(t.thanks.map(x => ({ who, text: x })), () => {
-        if (chDone) { const c = TK.CHAPTERS[t.ch - 1]; SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
-        checkJob(() => {
-          const nt = cur();
-          if (nt && TK.LIST.indexOf(nt) > 0 && nt.ch !== t.ch) say([{ who: 'Kiwi', text: `Hoo! New chapter: ${TK.CHAPTERS[nt.ch - 1].name}. ${TK.CHAPTERS[nt.ch - 1].blurb}!` }]);
-        });
+      // Sometimes the coworker slips you a tip.
+      const tip = t.npc !== 'kiwi' && kindOf(t) !== 'call' && Math.random() < 0.4 ? 10 + 5 * Math.floor(Math.random() * 5) : 0;
+      const tipLine = tip ? [{ who, text: `Oh, and this is for you! *slips you ${tip} coins* ♡` }] : [];
+      say(t.thanks.map(x => ({ who, text: x })).concat(tipLine), () => {
+        if (tip) earn(tip, true);
+        const go = () => {
+          if (chDone) { const c = TK.CHAPTERS[t.ch - 1]; SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
+          checkJob(() => {
+            const nt = cur();
+            if (nt && TK.LIST.indexOf(nt) > 0 && nt.ch !== t.ch) say([{ who: 'Kiwi', text: `Hoo! New chapter: ${TK.CHAPTERS[nt.ch - 1].name}. ${TK.CHAPTERS[nt.ch - 1].blurb}!` }]);
+          });
+        };
+        if (!shopIntroAfterFirstTicket(go)) go();
       });
     };
     if (CON.open) closeConsole(after); else after();
@@ -828,7 +879,12 @@
     d.setTitle('ps', 'Administrator: Windows PowerShell');
     el.innerHTML = `<div class="term"><div class="tout"></div><div class="tline"><span class="tprompt"></span><span class="tin-wrap"><pre class="thl" aria-hidden="true"></pre><input id="tin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="PowerShell command"></span></div></div>`;
     const inp = el.querySelector('#tin'), thl = el.querySelector('.thl');
-    const sync = () => { thl.innerHTML = inp.type === 'password' ? esc('*'.repeat(inp.value.length)) : hl(inp.value); thl.scrollLeft = inp.scrollLeft; };
+    const sync = () => {
+      const ghost = inp.type !== 'password' && !CON.pending && inp.selectionStart === inp.value.length ? predictFor(inp.value) : '';
+      CON.ghost = ghost;
+      thl.innerHTML = inp.type === 'password' ? esc('*'.repeat(inp.value.length)) : hl(inp.value) + (ghost ? `<span class="ghost">${esc(ghost)}</span>` : '');
+      thl.scrollLeft = inp.scrollLeft;
+    };
     CON.syncInput = sync;
     ['input', 'keyup', 'select', 'click', 'scroll'].forEach(ev => inp.addEventListener(ev, sync));
     el.querySelector('.term').addEventListener('click', () => { if (!window.getSelection().toString()) inp.focus(); });
@@ -906,6 +962,9 @@
   function termKey(e) {
     const inp = e.target;
     if (e.key !== 'Tab') comp = null;
+    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') clack();
+    // PSReadLine predictions (from Byte Mart): Right arrow at the end of the line takes the gray suggestion
+    if (e.key === 'ArrowRight' && CON.ghost && !CON.pending && inp.selectionStart === inp.value.length) { e.preventDefault(); inp.value += CON.ghost; CON.syncInput(); return; }
     if (e.key === 'Enter') { e.preventDefault(); submitLine(); return; }
     if (e.key === 'c' && e.ctrlKey && !window.getSelection().toString()) {
       e.preventDefault();
@@ -1094,6 +1153,273 @@
       <div class="wk-tiles"><a href="#" data-go="guides"><b>Ticket guides</b><span>Step-by-step for every kind of ticket</span></a><a href="#" data-go="aduc"><b>AD Users and Computers</b><span>Find your way around the console</span></a><a href="#" data-go="tools"><b>Tools guide</b><span>Event Viewer, Firewall, Group Policy, Task Manager and more</span></a><a href="#" data-go="cmdlets"><b>PowerShell cheat sheet</b><span>Every command this server knows</span></a><a href="#" data-go="rules"><b>Mochi Co. IT rules</b><span>Naming, passwords, leavers, phishing, attacks</span></a><a href="#" data-go="careers"><b>IT careers</b><span>Real jobs and certifications, and where you are</span></a></div>` };
   }
 
+  // ---------------- coins, Byte Mart, certifications and the pop quiz ----------------
+  const SH = window.SHOP;
+  const owns = id => !!(S && S.inv && S.inv[id]);
+  const count = id => (S && S.inv && +S.inv[id]) || 0;
+  const certCount = () => (S && S.certs ? Object.keys(S.certs).length : 0);
+  const bonus = () => 1 + 0.1 * certCount(); // every certification: +10% coins and XP
+  const labIncome = () => SH.ITEMS.filter(i => i.cat === 'lab' && owns(i.id)).reduce((a, i) => a + i.income, 0);
+  const certPrice = c => (S.retake && S.retake[c.id] ? Math.round(c.price / 2) : c.price);
+  const coinIcon = '<i class="coin" aria-hidden="true"></i>';
+  const TOFU = { species: 'cat', fur: '#f4efe9', shirt: '#ffd1e1', acc: 'bow' };
+  const ACC_NAMES = { party: 'Party hat', shades: 'Shades', wizard: 'Wizard hat', crown: 'Crown' };
+  const HOWTO = { pager: 'Look for the pink arrow over your head.', duck: 'It\'s on your desk now. Press Check my work on the computer and the duck chimes in.', scooter: 'Zoom zoom! Hold Shift for turbo.',
+    predict: 'In PowerShell, start typing and press the Right arrow to take the gray suggestion.', quickassist: 'For a coworker\'s PC ticket, sit at YOUR computer and pick Quick Assist.', tofu: 'Tofu stretches, yawns, and trots over to you.',
+    rgb: 'Go look at your desk in the IT room!', kbd: 'Clack clack clack. (Turn sound on in Settings.)', checkpoint: 'On the computer, press Checkpoint on the sticky note.' };
+  // New saves start at zero. Saves from before coins existed get back pay for every ticket already done.
+  function ecoInit() {
+    if (S.coins != null) return;
+    const back = Object.values(S.done).reduce((a, d) => a + 40 + 20 * d.stars.filter(Boolean).length, 0);
+    Object.assign(S, { coins: back, earned: back, inv: {}, certs: {}, retake: {}, streak: 0, quiz: { tokens: 1, seen: [] }, buff: null, wall: null });
+    if (back > 0) S.backpay = back;
+  }
+  function earn(n, noBonus) {
+    n = Math.round(n * (noBonus ? 1 : bonus())); if (n <= 0) return 0;
+    S.coins += n; S.earned = (S.earned || 0) + n; save(); hud(); coinPop('+' + n);
+    return n;
+  }
+  function coinPop(txt) {
+    const b = $('#coins'); if (!b) return;
+    const f = document.createElement('span'); f.className = 'cpop'; f.textContent = txt; b.appendChild(f); setTimeout(() => f.remove(), 1400);
+    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.coin();
+  }
+  // What a finished ticket pays: coins for the fix and each star, a 3-star streak bonus, homelab income, certification bonus.
+  function payFor(r, shift) {
+    if (!r.fixed) return null;
+    const stars = [r.fixed, r.verified, r.tidy].filter(Boolean).length;
+    const lines = [[shift ? 'Shift ticket' : 'Ticket fixed', shift ? 20 : 40], [`${stars} star${stars > 1 ? 's' : ''}`, (shift ? 10 : 20) * stars]];
+    const streak = stars === 3 ? (S.streak || 0) + 1 : 0;
+    if (streak >= 2) lines.push([`3-star streak ×${streak}`, 10 * Math.min(streak - 1, 5)]);
+    const lab = labIncome(); if (lab) lines.push(['Homelab', lab]);
+    const base = lines.reduce((a, l) => a + l[1], 0), total = Math.round(base * bonus());
+    if (certCount()) lines.push([`Certifications +${certCount() * 10}%`, total - base]);
+    return { lines, total, streak };
+  }
+  const xpWith = xp => Math.round(xp * bonus() * (S.buff === 'latte' ? 2 : 1));
+  // Paid when you close the result: XP, coins, a pop quiz question, and the latte is used up.
+  function collect(xp, pay) {
+    if (!pay) return;
+    S.xp += xp; S.streak = pay.streak;
+    if (S.buff === 'latte') S.buff = null;
+    S.quiz = S.quiz || { tokens: 0, seen: [] }; S.quiz.tokens = Math.min(3, S.quiz.tokens + 1);
+    earn(pay.total, true);
+  }
+  function payHTML(xp, pay) {
+    if (!pay) return '';
+    return `<div class="pay"><p class="xp">+${xp} XP${S.buff === 'latte' ? ' <small>(matcha latte ×2)</small>' : ''}</p><p class="pcoins">${coinIcon}+${pay.total} coins</p>
+      <ul class="payl">${pay.lines.map(([l, n]) => `<li><span>${esc(l)}</span><b>+${n}</b></li>`).join('')}</ul></div>`;
+  }
+  // Gear that changes the world: scooter, RGB lights, Tofu, the duck on your desk.
+  function applyGear() {
+    if (!S) return;
+    W.boost = owns('scooter'); W.rgb = owns('rgb');
+    const tofu = owns('tofu') && S.tofu !== false ? TOFU : null;
+    if (tofu && !W.follower) { W.follower = tofu; W.resetFollower(); } else if (!tofu) W.follower = null;
+    W.deskExtras('mydesk', owns('duck') ? [{ k: 'duck', x: 3 }] : []);
+    W.furnFlag('catbed', 'empty', !!tofu);
+    applyWall();
+  }
+  function applyWall() { document.querySelectorAll('#console .w11-root').forEach(r => { ['sakura', 'night', 'matcha'].forEach(w => r.classList.toggle('wall-' + w, S.wall === w)); }); }
+  // On-call pager: where the ticket needs you next.
+  function pagerTarget(t, kind) {
+    if (!owns('pager')) return null;
+    if (!t) return S.final ? null : { x: 21, y: 4 };
+    if (S.phase === 'todo') { if (kind === 'call') return { x: 26, y: 5 }; const n = W.npcs.find(x => x.id === t.npc); return n ? { x: n.x, y: n.y } : null; }
+    if (kind === 'walk') return S.walk && S.walk.found.length >= t.spots.length ? { x: 21, y: 4 } : null;
+    if (kind === 'call') return { x: 26, y: 5 };
+    if (kind === 'pc' && !owns('quickassist')) { const sp = PCS[t.machine].spark; return { x: Math.floor(sp.x), y: Math.ceil(sp.y) }; }
+    return { x: 24, y: 5 };
+  }
+  // Kiwi tells old saves about coins (with back pay) the first time.
+  function ecoIntro() {
+    if (!S.backpay) return;
+    const n = S.backpay; S.backpay = null; S.shopIntro = true; save(true);
+    say([{ who: 'Kiwi', text: 'Hoo! Big news, {name}: Mochi Co. now pays bonuses in Mochi Coins!' },
+      { who: 'Kiwi', text: `Every ticket pays coins, and every star pays more. Here's back pay for the tickets you've already done: ${n} coins!` },
+      { who: 'Kiwi', text: 'Spend them at Byte Mart: the tech vending machine in the break room. Or press the coin counter at the top of the screen.' },
+      { who: 'Kiwi', text: 'There\'s real IT gear in there: tools that make the job easier, certification exams, even your own homelab. And my pop quiz board in the office pays coins too. Hoo!' }], () => coinPop('+' + n));
+  }
+  function shopIntroAfterFirstTicket(after) {
+    if (S.shopIntro) return false;
+    S.shopIntro = true; save();
+    say([{ who: 'Kiwi', text: 'Hoo! See that? Tickets pay Mochi Coins, and every star pays more.' },
+      { who: 'Kiwi', text: 'Spend them at Byte Mart, the tech vending machine in the break room (or press the coins at the top). Real IT gear, certification exams, even a homelab!' },
+      { who: 'Kiwi', text: 'And my pop quiz board in the office pays coins for right answers. A new question shows up after every ticket.' }], after);
+    return true;
+  }
+
+  // Kiwi's pop quiz: the whiteboard in the open office. One new question after each ticket (up to 3 waiting).
+  function popQuiz() {
+    const q = S.quiz || (S.quiz = { tokens: 1, seen: [] });
+    if (!q.tokens) return say(['Kiwi\'s pop quiz board. A note says: "New question after your next ticket! ♡ Kiwi"']);
+    let pool = SH.TRIVIA.map((x, i) => i).filter(i => !q.seen.includes(i));
+    if (!pool.length) { q.seen = []; pool = SH.TRIVIA.map((x, i) => i); }
+    const i = pool[Math.floor(Math.random() * pool.length)], it = SH.TRIVIA[i], who = 'Kiwi\'s pop quiz';
+    SFX.open();
+    say([{ who, text: `${it.q} (${q.tokens} question${q.tokens > 1 ? 's' : ''} waiting)`, choices: shuffled(it.opts.map((o, j) => j), i + 3).map(j => ({ label: it.opts[j], then: () => {
+      q.tokens--; q.seen.push(i);
+      if (j === 0) { SFX.ok(); const n = earn(20); say([{ who, text: `Correct! +${n} coins. ${it.why}` }]); }
+      else { SFX.bad(); save(); say([{ who, text: `Not quite. It's "${it.opts[0]}". ${it.why}` }]); }
+      hud();
+    } })) }]);
+  }
+
+  // ---------------- Byte Mart: the tech vending machine ----------------
+  const CATS = [['gear', 'Gear'], ['supply', 'Supplies'], ['cert', 'Certifications'], ['lab', 'Homelab'], ['style', 'Style']];
+  const CAT_BLURB = { gear: 'Tools that make the job easier. Yours forever.', supply: 'Use them up, buy more.', cert: 'Real IT certifications. Pass the mini exam (4 of 5) to earn the badge: each one gives +10% coins and XP. Fail and the voucher is used up, like the real thing (retakes are half price).',
+    lab: 'Build a homelab, like real IT pros do at home. Every piece earns coins on every ticket you finish.', style: 'Look cute while you fix things.' };
+  function openShop(tab) {
+    if (!S || D.open) return;
+    SFX.open();
+    let cat = tab || S.shopTab || 'gear', confirmId = null;
+    const m = modal(`<div class="shop"><div class="shead"><span class="vend" aria-hidden="true"><b>BYTE</b><b>MART</b><i></i><i></i><i></i></span><div class="stitle"><h2>Byte Mart</h2><p class="muted small">The tech vending machine. Real IT gear, paid in Mochi Coins.</p></div>
+      <div class="wallet" title="Your Mochi Coins">${coinIcon}<b></b></div><button class="mx" data-close aria-label="Close Byte Mart">✕</button></div>
+      <div class="stabs" role="tablist">${CATS.map(([k, l]) => `<button data-cat="${k}">${l}</button>`).join('')}</div><div class="sbody"></div></div>`, 'wide shop-m');
+    const body = m.querySelector('.sbody');
+    const priceBtn = (it, price, label) => {
+      const short = S.coins < price, conf = confirmId === it.id;
+      return `<button class="buy${conf ? ' conf' : ''}" data-buy="${it.id}" ${short ? 'disabled' : ''}>${conf ? (label ? `Tap again to pay ${price}` : 'Tap again to buy') : `${label ? esc(label) + ' ' : ''}${coinIcon}${price}`}</button>${short ? `<small class="need">${price - S.coins} more coins</small>` : ''}`;
+    };
+    const cardOf = (it, side, extra) => `<div class="sitem${owns(it.id) && it.cat !== 'supply' ? ' own' : ''}"><i class="sic">${it.icon}</i><div class="sinfo"><h3>${esc(it.name)}</h3><p>${esc(it.desc || it.about)}</p>${it.real ? `<p class="sreal"><b>Real IT:</b> ${esc(it.real)}</p>` : ''}${extra || ''}</div><div class="sbuy">${side}</div></div>`;
+    function sideFor(it) {
+      if (it.cat === 'supply') {
+        const n = count(it.id);
+        const use = it.id === 'snack' ? `<button data-use="snack" ${n ? '' : 'disabled'}>Eat one</button>` : it.id === 'latte' ? `<button data-use="latte" ${n && S.buff !== 'latte' ? '' : 'disabled'}>${S.buff === 'latte' ? 'Latte active ♡' : 'Drink one'}</button>` : '';
+        return priceBtn(it, it.price) + `<small class="have">You have ${n}</small>${use}`;
+      }
+      if (!owns(it.id)) return priceBtn(it, it.price);
+      if (it.acc) return S.player.spec.acc === it.acc ? '<button data-wear="">Wearing ✓</button>' : `<button class="pri" data-wear="${it.acc}">Wear it</button>`;
+      if (it.wall) return S.wall === it.wall ? '<button data-wall="">In use ✓</button>' : `<button class="pri" data-wall="${it.wall}">Use it</button>`;
+      if (it.id === 'tofu') return `<button data-tofu="1">${S.tofu === false ? 'Wake Tofu up' : 'Let Tofu nap'}</button>`;
+      return '<span class="owned">Owned ✓</span>';
+    }
+    function render() {
+      S.shopTab = cat;
+      m.querySelector('.wallet b').textContent = S.coins;
+      m.querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
+      let html = `<p class="sblurb">${esc(CAT_BLURB[cat])}</p>`;
+      if (cat === 'cert') {
+        html += `<div class="sgrid">${SH.CERTS.map(c => {
+          const got = S.certs[c.id], price = certPrice(c);
+          const side = got ? `<span class="owned">Certified ✓</span><small class="have">${got.score} of 5</small>` : priceBtn(c, price, S.retake[c.id] ? 'Retake' : 'Take the exam');
+          return cardOf(Object.assign({}, c, { cat: 'cert', desc: c.about }), side, `<p class="sfor"><b>Jobs:</b> ${esc(c.job)}</p>`);
+        }).join('')}</div>`;
+      } else {
+        if (cat === 'lab') {
+          const labs = SH.ITEMS.filter(i => i.cat === 'lab');
+          html += `<div class="lab"><div class="labshelf">${labs.map(i => `<figure class="${owns(i.id) ? 'on' : ''}">${i.icon}<span class="led"></span><figcaption>${esc(i.name)}</figcaption></figure>`).join('')}</div>
+            <p>${labIncome() ? `Your homelab earns <b>+${labIncome()} coins</b> on every ticket you finish.` : 'Your homelab shelf is empty. Every piece you add earns coins on every ticket.'}</p></div>`;
+        }
+        html += `<div class="sgrid">${SH.ITEMS.filter(i => i.cat === cat).map(it => cardOf(it, sideFor(it), it.income ? `<p class="sfor"><b>Earns:</b> +${it.income} coins per ticket</p>` : '')).join('')}</div>`;
+      }
+      body.innerHTML = html;
+    }
+    m.addEventListener('click', e => {
+      const c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; confirmId = null; SFX.blip(); render(); return; }
+      const b = e.target.closest('[data-buy]');
+      if (b) {
+        const it = SH.byId(b.dataset.buy), cert = SH.CERTS.includes(it), price = cert ? certPrice(it) : it.price;
+        if (S.coins < price) return;
+        if (price >= 200 && confirmId !== it.id) { confirmId = it.id; SFX.blip(); render(); return; }
+        confirmId = null;
+        if (cert) { m.close(); return certExam(it); }
+        S.coins -= price;
+        S.inv[it.id] = it.cat === 'supply' ? count(it.id) + 1 : true;
+        if (it.acc) { S.player.spec.acc = it.acc; if (W.player) W.player.spec = S.player.spec; }
+        if (it.wall) S.wall = it.wall;
+        save(true); hud(); applyGear(); SFX.coin();
+        toast(`${it.name}: yours! ♡ ${HOWTO[it.id] || ''}`);
+        render(); return;
+      }
+      const u = e.target.closest('[data-use]');
+      if (u) {
+        const id = u.dataset.use; if (!count(id)) return;
+        S.inv[id]--;
+        if (id === 'snack') { S.xp += 30; toast('Crunch! +30 XP'); }
+        if (id === 'latte') { S.buff = 'latte'; toast('Matcha latte: double XP on your next ticket!'); }
+        SFX.ok(); save(true); hud(); render(); return;
+      }
+      const wr = e.target.closest('[data-wear]');
+      if (wr) { if (wr.dataset.wear) S.player.spec.acc = wr.dataset.wear; else delete S.player.spec.acc; if (W.player) W.player.spec = S.player.spec; SFX.ok(); save(true); render(); return; }
+      const wl = e.target.closest('[data-wall]'); if (wl) { S.wall = wl.dataset.wall || null; applyWall(); SFX.ok(); save(true); render(); return; }
+      if (e.target.closest('[data-tofu]')) { S.tofu = S.tofu === false; applyGear(); SFX.ok(); save(true); render(); }
+    });
+    render();
+  }
+
+  // A certification exam: 5 random questions from the pool, one at a time, with the explanation after each.
+  function certExam(c) {
+    const price = certPrice(c); if (S.coins < price) return;
+    S.coins -= price; S.retake[c.id] = true; save(true); hud(); SFX.coin();
+    const pick = c.qs.map((q, i) => i).sort(() => Math.random() - 0.5).slice(0, 5);
+    let k = 0, score = 0;
+    const m = modal(`<div class="exam"><div class="ehead"><i class="eic">${c.icon}</i><div><p class="kick">Certification exam</p><h2>${esc(c.name)}</h2></div></div>
+      <div class="edots">${pick.map(() => '<i></i>').join('')}</div><div class="ebody"></div></div>`, 'wide exam-m', () => hud());
+    const body = m.querySelector('.ebody'), dots = m.querySelectorAll('.edots i');
+    const show = () => {
+      const q = c.qs[pick[k]], order = q.opts.map((o, j) => j).sort(() => Math.random() - 0.5);
+      body.innerHTML = `<p class="eq">Question ${k + 1} of 5 · pass with 4</p><h3>${esc(q.q)}</h3><div class="eopts">${order.map(j => `<button data-ea="${j}">${esc(q.opts[j])}</button>`).join('')}</div><div class="ewhy" hidden></div>`;
+      dots.forEach((d, i) => d.classList.toggle('now', i === k));
+      const f = body.querySelector('button'); if (f) f.focus();
+    };
+    const finish = () => {
+      const pass = score >= 4;
+      if (pass) { S.certs[c.id] = { at: Date.now(), score }; delete S.retake[c.id]; SFX.win(); } else SFX.bad();
+      save(true); hud();
+      body.innerHTML = pass ? `<div class="certok"><div class="certcard"><i>${c.icon}</i><p class="kick">Certificate of achievement</p><h3>${esc(S.player.name)}</h3><p>has passed</p><h2>${esc(c.name)}</h2><p class="muted small">Mochi Co. practice exam · ${score} of 5 · ${esc(TK.today())}</p></div>
+          <p><b>New perk:</b> +10% coins and XP from now on (you have ${certCount()} cert${certCount() > 1 ? 's' : ''}: +${certCount() * 10}%).</p>
+          <p class="muted small">The real ${esc(c.name)} exam is longer and harder, with more topics. This was a taste! The wiki's IT careers page says which jobs ask for it.</p>
+          <div class="row end"><button class="pri" data-close autofocus>Hoo! ♡</button></div></div>`
+        : `<div class="certno"><h3>${score} of 5. ${score === 3 ? 'So close!' : score ? 'Not this time.' : 'Time to hit the books!'}</h3><p>You need 4 to pass. The voucher is used up (like a real exam), but a retake is <b>half price</b>: ${coinIcon}${certPrice(c)}.</p>
+          <p class="muted small">Read the explanations again, and look things up in the IT Wiki. The real exams reward understanding, not memorizing.</p>
+          <div class="row end"><button class="pri" data-close autofocus>OK</button></div></div>`;
+      if (pass) confetti(m);
+    };
+    m.addEventListener('click', e => {
+      const a = e.target.closest('[data-ea]');
+      if (a && !body.querySelector('.ewhy:not([hidden])')) {
+        const q = c.qs[pick[k]], j = +a.dataset.ea, ok = j === 0;
+        if (ok) score++;
+        body.querySelectorAll('[data-ea]').forEach(b => { b.disabled = true; if (+b.dataset.ea === 0) b.classList.add('right'); });
+        if (!ok) a.classList.add('wrong');
+        dots[k].classList.add(ok ? 'ok' : 'no'); ok ? SFX.ok() : SFX.bad();
+        const w = body.querySelector('.ewhy'); w.hidden = false;
+        w.innerHTML = `<p><b>${ok ? 'Correct!' : 'Not quite.'}</b> ${esc(q.why)}</p><div class="row end"><button class="pri" data-enext>${k < 4 ? 'Next question →' : 'See my score'}</button></div>`;
+        w.querySelector('button').focus();
+        return;
+      }
+      if (e.target.closest('[data-enext]')) { k++; if (k < 5) show(); else finish(); }
+    });
+    show();
+  }
+
+  // Quick Assist: connect to a coworker's PC from your own desk.
+  function quickAssist(t) {
+    const who = npcName(t.npc), code = String(100000 + Math.floor(Math.random() * 900000)).replace(/^(\d{3})/, '$1 ');
+    const m = modal(`<div class="qa"><div class="qa-h"><i>${SH.ICON.quickassist}</i><div><p class="kick">Quick Assist</p><h2>Help someone</h2></div></div>
+      <p class="qa-code">Security code <b>${code}</b></p>
+      <ol class="qa-steps"><li>You send the code to ${esc(who)} in a Teams chat.</li><li>${esc(who)} opens Quick Assist and types it in.</li><li>${esc(who)} chooses <b>Allow</b> to share the screen.</li><li>Connected to <b>${esc(t.machine)}</b>!</li></ol>
+      <p class="muted small">Real Quick Assist works like this: the person you help types your code and presses Allow. Scammers use it too, so never type in a code from someone who called <i>you</i>.</p></div>`, 'qa-m');
+    const steps = m.querySelectorAll('.qa-steps li');
+    steps.forEach((li, i) => setTimeout(() => { li.classList.add('on'); SFX.blip(); }, 350 + i * 650));
+    setTimeout(() => { if (!m.isConnected) return; m.close(); openConsole({ mode: 'ticket', t, machine: t.machine }); toast(`Quick Assist: connected to ${t.machine}`); }, 350 + steps.length * 650 + 300);
+  }
+
+  // PSReadLine-style prediction: finish the line from your history and the ticket guides.
+  function predictFor(v) {
+    if (!owns('predict') || !v || v.length < 2) return '';
+    const lv = v.toLowerCase(), seen = new Set();
+    // your history first, then this ticket's guide, every other guide, the help examples, and plain command names
+    const cmds = Object.values(window.PS.CMDS);
+    const pool = CON.hist.slice().reverse().concat(CON.t ? CON.t.lesson.ps.concat(CON.t.lesson.check) : [], TK.LIST.flatMap(t => t.lesson.ps),
+      ['Get-ADUser -Filter *', 'Get-ADUser -Filter * -Properties *', 'Get-ADComputer -Filter *', 'Get-ADGroup -Filter *', 'Search-ADAccount -LockedOut -UsersOnly'],
+      cmds.flatMap(c => c.ex || []), cmds.map(c => c.name));
+    for (const c of pool) { if (seen.has(c)) continue; seen.add(c); if (c.length > v.length && c.toLowerCase().startsWith(lv) && isCode(c)) return c.slice(v.length); }
+    return '';
+  }
+  function clack() { if (!owns('kbd') || !S.sound) return; beep(1500 + Math.random() * 400, 0.012, 'square', 0.012); beep(110 + Math.random() * 30, 0.03, 'triangle', 0.06); }
+
   // ---------------- menu ----------------
   const STICKER = {
     cupcake: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M19 34h26l-4 16H23z" fill="#f2b07a" stroke="#4a3352" stroke-width="2.5"/><path d="M17 34c0-9 7-15 15-15s15 6 15 15z" fill="#ffb3cf" stroke="#4a3352" stroke-width="2.5"/><circle cx="32" cy="16" r="3.5" fill="#ff5f8f" stroke="#4a3352" stroke-width="2"/></svg>',
@@ -1110,11 +1436,11 @@
   function openMenu(tab) {
     if (!S || D.open) return;
     SFX.open();
-    const m = modal(`<div class="menu"><div class="mtabs" role="tablist">${['Tickets', 'Stickers', 'Help', 'Settings'].map((t, i) => `<button data-mt="${i}" class="${i === (tab || 0) ? 'on' : ''}">${t}</button>`).join('')}<button class="mx" data-close aria-label="Close menu">\u2715</button></div><div class="mbody"></div></div>`, 'wide');
+    const m = modal(`<div class="menu"><div class="mtabs" role="tablist">${['Tickets', 'Stickers', 'Help', 'Settings'].map((t, i) => `<button data-mt="${i}" class="${i === (tab || 0) ? 'on' : ''}">${t}</button>`).join('')}<button class="mshop" data-shopbtn="1">${coinIcon}Byte Mart</button><button class="mx" data-close aria-label="Close menu">\u2715</button></div><div class="mbody"></div></div>`, 'wide');
     const body = m.querySelector('.mbody');
     const show = i => {
       m.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', +b.dataset.mt === i));
-      if (i === 0) body.innerHTML = `<div class="shiftbox"><div><h3>Shift mode</h3><p class="muted">Random tickets you've already done, on a fresh server, back to back. +30 XP each, +10 per star.${S.shifts ? ` Shift tickets done: <b>${S.shifts}</b>.` : ''}</p></div><button class="pri" data-shift="1" ${shiftPool().length >= 3 ? '' : 'disabled title="Finish 3 computer tickets first"'}>Start a shift</button></div>
+      if (i === 0) body.innerHTML = `<div class="shiftbox"><div><h3>Shift mode</h3><p class="muted">Random tickets you've already done, on a fresh server, back to back. +30 XP and 20 coins each, plus more per star.${S.shifts ? ` Shift tickets done: <b>${S.shifts}</b>.` : ''}</p></div><button class="pri" data-shift="1" ${shiftPool().length >= 3 ? '' : 'disabled title="Finish 3 computer tickets first"'}>Start a shift</button></div>
         <p class="muted">You are a <b>${esc(jobNow())}</b>. Finished tickets can be replayed for practice (no XP, but you can earn missing stars).</p>` + TK.CHAPTERS.map(c => `<h3 class="chh">Chapter ${c.n}: ${esc(c.name)} <small>${esc(c.job)}</small></h3><ul class="tlist">${TK.LIST.filter(t => t.ch === c.n).map(t => {
         const d = S.done[t.id], i2 = TK.LIST.indexOf(t), k = kindOf(t);
         const gb = d || (i2 === S.ti && S.phase === 'active') ? `<button data-guide="${i2}">Guide</button>` : '';
@@ -1124,11 +1450,15 @@
       if (i === 1) {
         const got = TK.CHAPTERS.map(c => TK.LIST.filter(t => t.ch === c.n).every(t => S.done[t.id]));
         const total = Object.values(S.done).reduce((a, d) => a + d.stars.filter(Boolean).length, 0);
-        body.innerHTML = `<p class="muted">Finish a chapter to earn its sticker. Stars collected: <b>${total}</b> of ${TK.LIST.length * 3}.</p><div class="stickers">${TK.CHAPTERS.map((c, k) => `<figure class="${got[k] ? 'got' : ''}">${STICKER[c.sticker]}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}<figure class="${S.final ? 'got' : ''}">${STICKER.hero}<figcaption>Mochi Co. Legend</figcaption></figure></div>`;
+        body.innerHTML = `<p class="muted">Finish a chapter to earn its sticker. Stars collected: <b>${total}</b> of ${TK.LIST.length * 3}.</p><div class="stickers">${TK.CHAPTERS.map((c, k) => `<figure class="${got[k] ? 'got' : ''}">${STICKER[c.sticker]}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}<figure class="${S.final ? 'got' : ''}">${STICKER.hero}<figcaption>Mochi Co. Legend</figcaption></figure></div>
+          <h3 class="chh">Certifications <small>${certCount() ? `+${certCount() * 10}% coins and XP` : 'take the exams at Byte Mart'}</small></h3>
+          <div class="stickers certs">${SH.CERTS.map(c => `<figure class="${S.certs[c.id] ? 'got' : ''}">${c.icon}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}</div>
+          <p class="muted">Coins earned so far: <b>${S.earned || 0}</b> · Pop quiz questions answered: <b>${(S.quiz && S.quiz.seen.length) || 0}</b></p>`;
       }
       if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li></ul>
         <h3>How a ticket works</h3><ol><li>Talk to a coworker with a <b>!</b> to get their ticket. Some tickets come in on the <b>phone</b> by your desk (it jiggles), and some are a walk around the office.</li><li>Read Kiwi's mini lesson.</li><li>Fix it at the right computer: yours (the pink one in the IT room) for the server, or the coworker's own PC (it sparkles). The IT Wiki opens beside the right app.</li><li>Click the little name chips on the sticky note to paste names, or <b>Paste in PowerShell</b> in the wiki, so you don't have to type everything.</li><li>Press <b>Check my work</b> to look at everything at once, then <b>Resolve ticket</b>. Answer any "what did you find?" questions. The note writes itself.</li><li>Earn stars for fixing it, checking your work, and not touching anything else.</li></ol>
         <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator and Incident Responder. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
+        <h3>Mochi Coins and Byte Mart</h3><p>Tickets pay coins: more for every star, a bonus for 3-star streaks, and sometimes a tip. Kiwi's pop quiz board in the office (look for the <b>?</b>) pays coins for right answers. Spend them at <b>Byte Mart</b>, the vending machine in the break room, or press the coin counter at the top: helpful gear, VM checkpoints, real certification exams (+10% coins and XP each), a homelab that earns coins on every ticket, and cute stuff.</p>
         <h3>Shift mode</h3><p>After a few tickets, press <b>Start a shift</b> in the Tickets tab for endless random tickets on a fresh server.</p>
         <h3>Is this a real server?</h3><p>No: DC01 is a pretend Active Directory that runs in your browser, so it's free and needs nothing installed. It copies how the real ActiveDirectory PowerShell module and AD Users &amp; Computers behave, including their real error messages. When you want the real thing, Windows Server 2025 has a free 180-day evaluation you can run in Hyper-V.</p>
         <h3>Free forever</h3><p>No accounts, no paywall. Your progress is saved in this browser only.</p></div>`;
@@ -1143,6 +1473,7 @@
       const t = e.target.closest('[data-mt]'); if (t) { SFX.blip(); show(+t.dataset.mt); return; }
       const gd = e.target.closest('[data-guide]'); if (gd) { m.close(); showLesson(TK.LIST[+gd.dataset.guide]); return; }
       if (e.target.closest('[data-look]')) { m.close(); creator(true); return; }
+      if (e.target.closest('[data-shopbtn]')) { m.close(); openShop(); return; }
       if (e.target.closest('[data-shift]')) { if (S.phase === 'active' && CON.open) return; m.close(); startShift(); return; }
       const xp = e.target.closest('[data-xp]'); if (xp) { m.close(); if (xp.dataset.xp === 'out') exportDialog(); else importDialog(); return; }
       const r = e.target.closest('[data-replay]');
@@ -1255,7 +1586,7 @@
       <p class="lbl">Fur</p><div class="sw fur"></div>
       <p class="lbl">Outfit</p><div class="chips">${OUTFITS.map(([k, l]) => `<button data-of="${k}">${l}</button>`).join('')}</div>
       <p class="lbl">Top color</p><div class="sw shirt">${SHIRTS.map((c, i) => `<button data-sh="${i}" style="--c:${c}" aria-label="Top color ${i + 1}"></button>`).join('')}</div>
-      <p class="lbl">Extra</p><div class="chips">${EXTRAS.map(([k, l]) => `<button data-ac="${k}">${l}</button>`).join('')}</div>
+      <p class="lbl">Extra</p><div class="chips">${EXTRAS.slice(0, -1).concat(old ? SH.ITEMS.filter(i => i.acc && owns(i.id)).map(i => [i.acc, ACC_NAMES[i.acc] || i.name]) : [], [EXTRAS[EXTRAS.length - 1]]).map(([k, l]) => `<button data-ac="${k}">${l}</button>`).join('')}</div>
       <div class="accrow"><p class="lbl">Extra color</p><div class="sw acc">${EXTRA_C.map((c, i) => `<button data-acc="${i}" style="--c:${c}" aria-label="Extra color ${i + 1}"></button>`).join('')}</div></div></div></div>
       <div class="row end">${old ? '<button data-close>Cancel</button>' : ''}<button class="pri" data-go>${old ? 'Save my look \u2661' : 'Start my first day \u2661'}</button></div></div>`, 'wide');
     const nameIn = m.querySelector('#c-name'); if (old) nameIn.value = old.name;
@@ -1310,6 +1641,7 @@
   function start() {
     // Saves from before the security update: give their pretend server the new parts.
     if (S.world) SEC.ensure(S.world); if (S.sandbox) SEC.ensure(S.sandbox);
+    ecoInit();
     if (!S.job && S.ti === 0) S.job = TK.jobAt(0);
     if (S.intro && S.job !== TK.jobAt(S.ti) && S.ti < TK.LIST.length) {
       const later = () => { if (blocking() || W.frozen) return setTimeout(later, 900); checkJob(hud); };
@@ -1320,6 +1652,8 @@
     W.player = W.newPlayer(p.spec, p.x, p.y, p.dir);
     if (W.occupied(p.x, p.y, W.player)) { W.player = W.newPlayer(p.spec, 24, 7, 'up'); }
     W.attract = false;
+    W.follower = null; applyGear();
+    if (S.backpay) { const later2 = () => { if (!S.backpay) return; if (blocking() || W.frozen) return setTimeout(later2, 1000); ecoIntro(); }; setTimeout(later2, 2600); }
     $('#hud').hidden = false; $('#touch').hidden = !isTouch;
     hud();
     W.frozen = !!blocking();
@@ -1359,6 +1693,7 @@
   addEventListener('keyup', e => W.keyup(e));
   addEventListener('blur', () => W.clearHeld());
   $('#menu-btn').addEventListener('click', () => openMenu());
+  $('#coins').addEventListener('click', () => { if (!blocking()) openShop(); });
   $('#guide-btn').addEventListener('click', () => { if (!blocking()) openGuide(); });
   function openGuide() {
     const t = cur();
@@ -1385,5 +1720,5 @@
   // boot
   W.init($('#world'));
   title();
-  window.MOCHI = { get S() { return S; }, CON, openConsole, TK, hud };
+  window.MOCHI = { get S() { return S; }, CON, openConsole, TK, hud, openShop, applyGear };
 })();

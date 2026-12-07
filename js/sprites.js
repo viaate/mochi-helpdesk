@@ -247,6 +247,30 @@
       b.ell(hx + (side ? 1 : 0), hy - 8.4, 1.9, 1.7, ACC_WHITE);
     }
     if (a === 'flower') { b.ell(hx + (side ? 2 : 5), hy - 5.5, 1.4, 1.4, '#fff07a'); for (const [dx, dy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) b.ell(hx + (side ? 2 : 5) + dx, hy - 5.5 + dy, 1, 1, '#ffffff'); }
+    // Byte Mart hats and glasses
+    if (a === 'party') {
+      const c = '#8fc9ff', px = hx + (side ? 1 : 2);
+      b.poly([[px - 3.6, hy - 5], [px + 3.6, hy - 5], [px, hy - 12.5]], c);
+      b.rect(px - 2, hy - 8, 4, 1, '#ff8fb7'); b.rect(px - 1, hy - 11, 2, 1, '#ff8fb7');
+      b.ell(px, hy - 12.6, 1.4, 1.3, '#ffd77a');
+    }
+    if (a === 'wizard') {
+      const c = '#8c6ff0', cD = shade(c, -0.18), lean = side ? 2 : 1;
+      b.ell(hx, hy - 5.2, 8, 2, cD);
+      b.poly([[hx - 4.6, hy - 5.5], [hx + 4.6, hy - 5.5], [hx + lean + 1, hy - 13.5]], c);
+      b.set(hx - 1, hy - 9, '#ffe46a'); b.set(hx + 1, hy - 11, '#ffe46a'); b.set(hx, hy - 7, '#ffffff');
+    }
+    if (a === 'crown') {
+      const c = '#ffd77a', cD = '#e8b84a';
+      b.rect(hx - 4, hy - 8, 8, 3, c); b.rect(hx - 4, hy - 6, 8, 1, cD);
+      for (const dx of [-4, -1, 2]) b.rect(hx + dx, hy - 10, 2, 2, c);
+      b.set(hx - 1, hy - 7, '#ff5f8f'); b.set(hx + 2, hy - 7, '#8fc9ff'); b.set(hx - 3, hy - 7, '#86dcb8');
+    }
+    if (a === 'shades' && !up) {
+      const d = '#3d3450', hi = '#9b86b5';
+      if (side) { b.rect(3, hy - 1, 5, 3, d); b.set(4, hy - 1, hi); b.rect(8, hy - 1, 4, 1, d); }
+      else { b.rect(4, hy - 1, 5, 3, d); b.rect(11, hy - 1, 5, 3, d); b.rect(9, hy - 1, 2, 1, d); b.set(5, hy - 1, hi); b.set(12, hy - 1, hi); }
+    }
     return b.outline();
   }
 
@@ -455,6 +479,7 @@
       case 'catbed': {
         b = new Buf(16, 16, PAD); oy = 0;
         b.ell(8, 10, 7.5, 4.5, '#ffbfd4'); b.ell(8, 9.5, 5.5, 3, '#ffe3ee');
+        if (o && o.empty) { b.ell(8, 10, 4.6, 2, '#f7cfe0'); b.outline(); break; } // Tofu is out following you
         b.ell(8, 8.5, 4.4, 2.6, '#fff4e4'); b.ell(5, 7.5, 2.4, 2.2, '#fff4e4'); b.poly([[3, 6.8], [3.6, 4], [5.4, 6]], '#fff4e4'); b.poly([[5.4, 6], [6.6, 4], [7, 6.6]], '#fff4e4');
         b.ell(11, 9, 2, 1, '#f1c9a7'); b.set(4, 8, EYE); b.set(6, 8, EYE);
         b.outline(); break;
@@ -539,6 +564,7 @@
     }
     if (k === 'mug') { b.rect(x, 11, 3, 3, it.c || '#b8a4ff'); b.set(x + 3, 12, it.c || '#b8a4ff'); }
     if (k === 'papers') { b.rect(x, 11, 6, 4, '#ffffff'); b.rect(x + 1, 12, 4, 1, '#c9b6ff'); b.rect(x + 1, 13, 3, 1, '#c9b6ff'); }
+    if (k === 'duck') { b.ell(x + 3, 12.5, 3.2, 1.8, '#ffe46a'); b.ell(x + 2, 10, 1.9, 1.8, '#ffe46a'); b.rect(x - 0.4, 10, 1, 1, '#ff9d4d'); b.set(x + 2, 9, '#4a3352'); }
     if (k === 'miniplant') { b.rect(x + 1, 10, 4, 4, '#f2a48b'); b.ell(x + 3, 7.5, 3, 3, '#6fc58d'); }
     if (k === 'register') { b.rect(x, 4, 12, 10, '#b8a4ff'); b.rect(x + 1, 5, 10, 4, '#e6f6ff'); b.rect(x + 2, 10, 8, 3, '#d9caff'); b.rect(x + 3, 6, 4, 1, '#86dcb8'); }
     if (k === 'coffee') { b.rect(x, 1, 12, 13, '#ff9ec4'); b.rect(x, 1, 12, 2, '#ffc2da'); b.rect(x + 3, 6, 6, 4, '#5a3f4f'); b.rect(x + 4, 11, 4, 3, '#ffffff'); b.set(x + 9, 3, '#86dcb8'); }

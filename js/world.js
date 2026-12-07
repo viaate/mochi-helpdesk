@@ -256,6 +256,31 @@
     if (blockedAt(tx, ty, p)) return 0;
     return moveAxis(p, other, Math.sign(diff) * Math.min(Math.abs(diff), budget));
   }
+  // Tofu (or any follower) walks your path a few steps behind you.
+  const trail = [];
+  W.follower = null; W.fol = null;
+  // Start a step behind you (or beside you, if that spot is a wall), never on top of you.
+  const BEHIND = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] };
+  W.resetFollower = () => {
+    trail.length = 0; const p = W.player; if (!p) { W.fol = null; return; }
+    const b = BEHIND[p.dir] || [0, 1], tries = [b, [b[1], b[0]], [-b[1], -b[0]], [-b[0], -b[1]]];
+    const spot = tries.map(([dx, dy]) => ({ x: p.x + dx * 28, y: p.y + dy * 28 })).find(s => !blockedAt(s.x, s.y, p));
+    W.fol = { x: spot ? spot.x : p.x, y: spot ? spot.y : p.y, dir: p.dir, moving: false, dist: 0, hide: !spot };
+    if (spot) trail.push({ x: spot.x, y: spot.y, dir: p.dir });
+  };
+  function follow(p, moved) {
+    if (!W.follower) return;
+    if (!W.fol) W.resetFollower();
+    if (moved > 0) { trail.push({ x: p.x, y: p.y, dir: p.dir }); if (trail.length > 600) trail.shift(); }
+    // walk back along the path until we are ~28px behind (far enough that the sprites never overlap)
+    let need = 28, i = trail.length - 1, px = p.x, py = p.y;
+    while (i >= 0) { const q = trail[i], d = Math.hypot(px - q.x, py - q.y); if (d >= need) break; need -= d; px = q.x; py = q.y; i--; }
+    if (i < 0) return;
+    const q = trail[i], f = W.fol, nd = Math.hypot(q.x - f.x, q.y - f.y);
+    f.moving = nd > 0.3; if (f.moving) { f.dist += nd; f.dir = q.dir; } f.x = q.x; f.y = q.y;
+    if (f.hide && Math.hypot(p.x - f.x, p.y - f.y) > 12) f.hide = false;
+    if (trail.length > 200 && i > 50) trail.splice(0, i - 50);
+  }
   function update(dt) {
     W.time += dt;
     const p = W.player;
@@ -270,7 +295,7 @@
         if (!(vert && horiz)) p.dir = vert || horiz;
         else if (p.dir !== vert && p.dir !== horiz) p.dir = W.held[W.held.length - 1];
         const ix = horiz ? DIRS[horiz][0] : 0, iy = vert ? DIRS[vert][1] : 0;
-        const sp = (p.run ? RUN : WALK) * dt * (ix && iy ? Math.SQRT1_2 : 1);
+        const sp = (W.boost ? (p.run ? RUN * 1.35 : RUN) : (p.run ? RUN : WALK)) * dt * (ix && iy ? Math.SQRT1_2 : 1);
         const mx = ix ? moveAxis(p, 'x', ix * sp) : 0, my = iy ? moveAxis(p, 'y', iy * sp) : 0;
         moved = mx + my;
         if (!moved && ix && !iy) moved = cornerAssist(p, 'x', ix, sp);
@@ -280,6 +305,7 @@
     W.tap = null;
     p.moving = moved > 0;
     if (p.moving) p.dist += moved;
+    follow(p, moved);
     const tx = Math.floor((p.x + 8) / T), ty = Math.floor((p.y + 12) / T);
     if (tx !== p.tx || ty !== p.ty) { p.tx = tx; p.ty = ty; W.onStep && W.onStep(tx, ty); }
   }
@@ -311,6 +337,7 @@
     g.fillStyle = '#4a3352'; g.fillRect(bx + 3, by + 11, 3, 1); g.fillRect(bx + 4, by + 12, 1, 1);
     if (kind === '!') { g.fillStyle = '#ff5f8f'; g.fillRect(bx + 4, by + 2, 1, 5); g.fillRect(bx + 3, by + 3, 3, 3); g.fillRect(bx + 4, by + 8, 1, 1); }
     else if (kind === '...') { g.fillStyle = '#9b86b5'; g.fillRect(bx + 1, by + 5, 1, 1); g.fillRect(bx + 4, by + 5, 1, 1); g.fillRect(bx + 7, by + 5, 1, 1); }
+    else if (kind === '?') { g.fillStyle = '#7a52c7'; g.fillRect(bx + 3, by + 2, 3, 1); g.fillRect(bx + 2, by + 3, 1, 1); g.fillRect(bx + 6, by + 3, 1, 2); g.fillRect(bx + 5, by + 5, 1, 1); g.fillRect(bx + 4, by + 6, 1, 1); g.fillRect(bx + 4, by + 8, 1, 1); }
     else { g.fillStyle = '#ff5f8f'; g.fillRect(bx + 2, by + 3, 2, 2); g.fillRect(bx + 5, by + 3, 2, 2); g.fillRect(bx + 2, by + 4, 5, 2); g.fillRect(bx + 3, by + 6, 3, 1); g.fillRect(bx + 4, by + 7, 1, 1); }
   }
   function render() {
@@ -320,13 +347,15 @@
     g.save(); g.translate(-W.cam.x, -W.cam.y);
     g.drawImage(mapCv, 0, 0);
     const list = [];
-    for (const f of FURN) list.push({ y: (f.y + 1) * T, z: 0, draw: () => { const s = furnCv.get(f); g.drawImage(s.cv, f.x * T + s.ox, f.y * T + s.oy); furnExtra(g, f); } });
+    for (const f of FURN) list.push({ y: (f.y + 1) * T, z: 0, draw: () => { let s = furnCv.get(f); if (!s) { s = SPR.furniture(f.k, f); furnCv.set(f, s); } g.drawImage(s.cv, f.x * T + s.ox, f.y * T + s.oy); furnExtra(g, f); } });
     for (const q of W.props) if (q.visible) list.push({ y: (q.y + 1) * T + (q.above ? 1 : 0), z: 0, draw: () => { let s = propCv.get(q.k); if (!s) { s = SPR.furniture(q.k, q); propCv.set(q.k, s); } g.drawImage(s.cv, q.x * T + s.ox, q.y * T + s.oy); } });
     for (const n of W.npcs) if (n.visible) list.push({ y: (n.y + 1) * T, z: 1, draw: () => drawCritter(g, n.spec, n.x * T, n.y * T, n.dir, 0, (Math.floor(W.time * 1.6 + n.x) % 4 === 0) ? 0 : 0) });
+    if (W.follower && W.fol && !W.fol.hide && W.player && !W.attract) { const f = W.fol, ph = f.dist / (T * 0.9), fr = f.moving ? ((ph % 1) < 0.5 ? (Math.floor(ph) % 2 ? 1 : 2) : 0) : 0; list.push({ y: f.y + T - 0.5, z: 1.5, draw: () => drawCritter(g, W.follower, f.x, f.y, f.dir, fr) }); }
     if (W.player && !W.attract) { const p = W.player; const ph = p.dist / (T * 0.9), fr = p.moving ? ((ph % 1) < 0.5 ? (Math.floor(ph) % 2 ? 1 : 2) : 0) : 0; list.push({ y: p.y + T, z: 2, draw: () => drawCritter(g, p.spec, p.x, p.y, p.dir, fr) }); }
     list.sort((a, b) => a.y - b.y || a.z - b.z);
     for (const it of list) it.draw();
     for (const n of W.npcs) if (n.visible && n.bubble) bubble(g, n.x * T, n.y * T, n.bubble);
+    for (const m of (W.marks || [])) bubble(g, m.x, m.y, m.kind);
     if (W.sparkle) sparkle(g, W.sparkle.x * T + 16, W.sparkle.y * T - 18);
     if (W.pointer && W.player && !W.attract) pointer(g, W.pointer);
     g.restore();
@@ -375,7 +404,13 @@
       const n = (W.time * 1.4) % 1, nx = f.x * T + 13 + n * 4, ny = f.y * T - 12 - n * 8;
       g.fillStyle = '#4a3352'; g.fillRect(nx, ny, 1, 4); g.fillRect(nx - 2, ny + 3, 2, 2); g.fillRect(nx, ny, 3, 1);
     }
-    if (f.k === 'catbed') {
+    if (f.id === 'mydesk' && W.rgb) { // RGB desk lights: a rainbow rim on the monitor and a strip along the desk
+      const x0 = f.x * T, y0 = f.y * T, hue = i => `hsl(${(W.time * 120 + i * 24) % 360},95%,66%)`;
+      for (let i = 0; i < 15; i++) { g.fillStyle = hue(i); g.fillRect(x0 + 8 + i, y0 - 15, 1, 1); g.fillRect(x0 + 22 - i, y0 - 5, 1, 1); }
+      for (let j = 0; j < 9; j++) { g.fillStyle = hue(15 + j); g.fillRect(x0 + 22, y0 - 14 + j, 1, 1); g.fillStyle = hue(j); g.fillRect(x0 + 8, y0 - 6 - j, 1, 1); }
+      for (let i = 0; i < 30; i++) { g.fillStyle = hue(i * 0.6); g.fillRect(x0 + 1 + i, y0 + 4, 1, 1); }
+    }
+    if (f.k === 'catbed' && !f.empty) {
       const t = (W.time * 0.7) % 3;
       g.fillStyle = '#9b86b5'; const zx = f.x * T + 11 + t * 2, zy = f.y * T - 2 - t * 4;
       if (t < 2.4) { g.fillRect(zx, zy, 3, 1); g.fillRect(zx + 1, zy + 1, 1, 1); g.fillRect(zx, zy + 2, 3, 1); }
@@ -409,5 +444,8 @@
     requestAnimationFrame(loop);
   };
   W.isWall = isWall; W.occupied = occupied; W.furnAt = furnAt;
+  // Put extra things on a desk (like the rubber duck) and redraw it.
+  W.furnFlag = (id, key, val) => { const f = FURN.find(x => x.id === id); if (!f || f[key] === val) return; f[key] = val; furnCv.delete(f); };
+  W.deskExtras = (id, extra) => { const f = FURN.find(x => x.id === id); if (!f) return; f.base = f.base || f.items.slice(); f.items = f.base.concat(extra || []); furnCv.delete(f); };
   window.WORLD = W;
 })();
