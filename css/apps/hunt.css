@@ -1,0 +1,165 @@
+/* hunt.css: Advanced hunting (Microsoft Defender XDR) in an Edge window. Fluent 2 light, like portal.css. Every selector is under .win11 .hn */
+.win11 .hn {
+  --hn-font: 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif;
+  --hn-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  --hn-fg1: #242424; --hn-fg2: #424242; --hn-fg3: #616161; --hn-st: #e0e0e0; --hn-st2: #d1d1d1;
+  --hn-brand: #0f6cbd; --hn-brand-h: #115ea3; --hn-brand-bg: #ebf3fc; --hn-red: #c50f1f; --hn-green: #107c10;
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; outline: none;
+  background: #f5f5f5; font: 400 14px/20px var(--hn-font); color: var(--hn-fg1);
+}
+.win11 .hn [hidden] { display: none !important; }
+.win11 .hn :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+.win11 .hn :where(button:disabled) { cursor: default; }
+.win11 .hn :where(svg) { display: block; flex: none; }
+.win11 .hn :where(:focus-visible) { outline: 2px solid #000; outline-offset: -2px; }
+.win11 .hn :where(h1, h2, h3) { font-family: var(--hn-font); letter-spacing: 0; text-shadow: none; }
+.win11 .hn code { font-family: var(--hn-mono); font-size: 12.5px; background: #f0f0f0; border-radius: 3px; padding: 0 4px; }
+.win11 .hn .hn-dim { color: var(--hn-fg3); }
+.win11 .hn .hn-sp { flex: 1; }
+
+/* Edge toolbar and Defender header */
+.win11 .hn-edge { flex: none; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; background: #f7f7f7; border-bottom: 1px solid #e5e5e5; }
+.win11 .hn-edge > button { width: 32px; height: 30px; display: grid; place-items: center; color: #8a8a8a; border-radius: 4px; }
+.win11 .hn-edge > button svg { width: 16px; height: 16px; }
+.win11 .hn-addr { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; margin: 0 6px; padding: 0 12px; background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; font-size: 13px; color: #1a1a1a; white-space: nowrap; overflow: hidden; }
+.win11 .hn-addr svg { width: 14px; height: 14px; color: #5f5f5f; }
+.win11 .hn-addr i { font-style: normal; color: #8a8a8a; }
+.win11 .hn-addr b { font-weight: 400; }
+.win11 .hn-top { flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--hn-st); }
+.win11 .hn-brand { font-weight: 600; font-size: 16px; }
+.win11 .hn-tenant { color: var(--hn-fg3); font-size: 13px; }
+.win11 .hn-me { width: 30px; height: 30px; border-radius: 50%; background: #d6e6f5; color: #0c3b5e; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+
+/* layout */
+.win11 .hn-body { flex: 1; min-height: 0; display: flex; }
+.win11 .hn-rail { flex: none; width: 48px; display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; background: #fafafa; border-right: 1px solid var(--hn-st); }
+.win11 .hn .hn-ri { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; color: var(--hn-fg2); position: relative; }
+.win11 .hn .hn-ri svg { width: 20px; height: 20px; }
+.win11 .hn .hn-ri:hover { background: #ebebeb; }
+.win11 .hn .hn-ri.on { background: #ebebeb; color: var(--hn-brand); }
+.win11 .hn .hn-ri.on::before { content: ''; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--hn-brand); }
+.win11 .hn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.win11 .hn-ph { flex: none; display: flex; align-items: flex-end; gap: 20px; padding: 14px 20px 0; flex-wrap: wrap; }
+.win11 .hn-ph h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 8px; }
+.win11 .hn-tabs, .win11 .hn-stabs { display: flex; gap: 4px; }
+.win11 .hn .hn-tabs button, .win11 .hn .hn-stabs button { position: relative; padding: 8px 10px; font-size: 14px; color: var(--hn-fg3); }
+.win11 .hn .hn-tabs button.on, .win11 .hn .hn-stabs button.on { color: var(--hn-fg1); font-weight: 600; }
+.win11 .hn .hn-tabs button.on::after, .win11 .hn .hn-stabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 2px; background: var(--hn-brand); }
+.win11 .hn-page { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px 20px 16px; }
+
+/* schema / queries */
+.win11 .hn-side { flex: none; width: 250px; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--hn-st); border-radius: 6px; overflow: hidden; }
+.win11 .hn-stabs { padding: 2px 6px 0; border-bottom: 1px solid var(--hn-st); }
+.win11 .hn-slist { flex: 1; overflow: auto; padding: 6px 6px 10px; font-size: 13px; }
+.win11 .hn-shint { margin: 2px 6px 6px; color: var(--hn-fg3); font-size: 12px; }
+.win11 .hn-trow { display: flex; align-items: center; }
+.win11 .hn .hn-tog { width: 24px; height: 28px; display: grid; place-items: center; color: var(--hn-fg3); border-radius: 4px; }
+.win11 .hn .hn-tog svg { width: 14px; height: 14px; }
+.win11 .hn .hn-tname { flex: 1; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border-radius: 4px; font-weight: 600; }
+.win11 .hn .hn-tname svg { width: 16px; height: 16px; color: var(--hn-brand); }
+.win11 .hn .hn-tname:hover, .win11 .hn .hn-tog:hover, .win11 .hn .hn-cols button:hover, .win11 .hn .hn-ql button:hover { background: #f0f0f0; }
+.win11 .hn-cols { list-style: none; margin: 0 0 4px; padding: 0 0 0 24px; }
+.win11 .hn .hn-cols button { width: 100%; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 4px; }
+.win11 .hn .hn-cols button svg { width: 14px; height: 14px; color: var(--hn-fg3); }
+.win11 .hn .hn-cols span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .hn .hn-cols em { font-style: normal; font-size: 11px; color: var(--hn-fg3); }
+.win11 .hn-slist h3 { margin: 10px 6px 4px; font-size: 12px; font-weight: 600; color: var(--hn-fg3); text-transform: uppercase; letter-spacing: .3px; }
+.win11 .hn-ql { list-style: none; margin: 0; padding: 0; }
+.win11 .hn .hn-ql button { width: 100%; display: flex; flex-direction: column; padding: 5px 8px; border-radius: 4px; }
+.win11 .hn .hn-ql b { font-weight: 600; }
+.win11 .hn .hn-ql span { font-family: var(--hn-mono); font-size: 11.5px; color: var(--hn-fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .hn .hn-ql em { font-style: normal; font-size: 11px; color: var(--hn-fg3); }
+
+/* query area */
+.win11 .hn-work { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.win11 .hn-bar { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.win11 .hn .hn-run { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 14px; border-radius: 4px; background: var(--hn-brand); color: #fff; font-weight: 600; }
+.win11 .hn .hn-run svg { width: 14px; height: 14px; }
+.win11 .hn .hn-run:hover { background: var(--hn-brand-h); }
+.win11 .hn .hn-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 12px; border-radius: 4px; background: #fff; border: 1px solid var(--hn-st2); font-weight: 600; }
+.win11 .hn .hn-btn:hover:not(:disabled) { background: #f5f5f5; }
+.win11 .hn .hn-btn:disabled { color: #bdbdbd; border-color: #e0e0e0; }
+.win11 .hn-range { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hn-fg3); }
+.win11 .hn-range select { height: 32px; padding: 0 8px; border: 1px solid var(--hn-st2); border-radius: 4px; background: #fff; font: inherit; color: var(--hn-fg1); }
+.win11 .hn-tip { font-size: 12px; color: var(--hn-fg3); }
+.win11 .hn-edwrap { flex: none; display: flex; height: 150px; background: #fff; border: 1px solid var(--hn-st2); border-radius: 6px; overflow: hidden; }
+.win11 .hn-edwrap:focus-within { border-color: var(--hn-brand); box-shadow: 0 0 0 1px var(--hn-brand); }
+.win11 .hn-gut { flex: none; margin: 0; padding: 8px 6px 8px 10px; min-width: 34px; text-align: right; font: 13px/20px var(--hn-mono); color: #a0a0a0; background: #fafafa; border-right: 1px solid #eee; overflow: hidden; white-space: pre; user-select: none; }
+.win11 .hn-ed { flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border: 0; outline: none; resize: none; font: 13px/20px var(--hn-mono); color: #1f1f1f; background: #fff; white-space: pre; overflow: auto; tab-size: 2; }
+
+/* results */
+.win11 .hn-res { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid var(--hn-st); border-radius: 6px; padding: 10px 12px; overflow: hidden; }
+.win11 .hn-rhead { flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.win11 .hn-rhead h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
+.win11 .hn-rhead .hn-dim { font-size: 12px; }
+.win11 .hn-nsel { font-size: 13px; color: var(--hn-fg2); }
+.win11 .hn .hn-act { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-radius: 4px; border: 1px solid var(--hn-st2); background: #fff; font-weight: 600; color: var(--hn-brand); }
+.win11 .hn .hn-act svg { width: 16px; height: 16px; }
+.win11 .hn .hn-act:hover:not(:disabled) { background: var(--hn-brand-bg); }
+.win11 .hn .hn-act:disabled { color: #bdbdbd; border-color: #e6e6e6; }
+.win11 .hn-err { flex: none; padding: 10px 12px; background: #fdf3f4; border: 1px solid #f1bbbc; border-left: 4px solid var(--hn-red); border-radius: 4px; }
+.win11 .hn-err b { display: block; color: #8a0e19; font-weight: 600; }
+.win11 .hn-err p { margin: 4px 0 0; }
+.win11 .hn-msg, .win11 .hn-stale { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 4px; background: #f1faf1; border: 1px solid #9fd89f; font-size: 13px; }
+.win11 .hn-msg.bad { background: #fff9f5; border-color: #fdcfb4; }
+.win11 .hn-stale { background: #fefbf4; border-color: #f9e2ae; }
+.win11 .hn-stale svg { width: 16px; height: 16px; color: #835b00; margin-top: 2px; }
+.win11 .hn .hn-x { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--hn-fg3); }
+.win11 .hn .hn-x svg { width: 14px; height: 14px; }
+.win11 .hn .hn-x:hover { background: rgba(0, 0, 0, .06); }
+.win11 .hn-need { flex: none; margin: 0; font-size: 12.5px; color: #835b00; }
+.win11 .hn-cellbar { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; background: var(--hn-brand-bg); border-radius: 4px; font-size: 13px; }
+.win11 .hn-cellbar code { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #fff; }
+.win11 .hn-grid { flex: 1; min-height: 60px; overflow: auto; border: 1px solid #eee; border-radius: 4px; }
+.win11 .hn-grid table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12.5px; }
+.win11 .hn-grid th { position: sticky; top: 0; z-index: 1; background: #fafafa; text-align: left; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--hn-st); white-space: nowrap; }
+.win11 .hn-grid td { padding: 5px 10px; border-bottom: 1px solid #f0f0f0; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.win11 .hn-grid td[data-cell] { cursor: pointer; }
+.win11 .hn-grid tr:hover td { background: #f7f7f7; }
+.win11 .hn-grid tr.sel td { background: var(--hn-brand-bg); }
+.win11 .hn-grid td.cur { outline: 2px solid var(--hn-brand); outline-offset: -2px; background: #fff; }
+.win11 .hn-grid .hn-ck { width: 32px; text-align: center; padding: 0 6px; }
+.win11 .hn-grid input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--hn-brand); cursor: pointer; }
+.win11 .hn-grid .hn-none { color: var(--hn-fg3); text-align: center; padding: 18px; white-space: normal; }
+.win11 .hn-more { flex: none; margin: 0; font-size: 12px; }
+.win11 .hn-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; color: var(--hn-fg2); padding: 10px; }
+.win11 .hn-empty svg { width: 40px; height: 40px; color: var(--hn-brand); margin-bottom: 6px; }
+.win11 .hn-empty p { margin: 0; max-width: 460px; }
+.win11 .hn-busy { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--hn-fg2); }
+.win11 .hn-busy i { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid #d6e6f5; border-top-color: var(--hn-brand); animation: hn-spin .8s linear infinite; }
+@keyframes hn-spin { to { transform: rotate(360deg); } }
+
+/* action center */
+.win11 .hn-apage { flex-direction: column; }
+.win11 .hn-acard { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid var(--hn-st); border-radius: 6px; padding: 12px 14px; }
+.win11 .hn-acard h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
+.win11 .hn-acard p { margin: 0 0 6px; }
+.win11 .hn-ok { display: inline-block; padding: 0 8px; border-radius: 10px; background: #f1faf1; color: var(--hn-green); font-size: 12px; font-weight: 600; }
+
+/* take actions dialog */
+.win11 .hn-dlg { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, .32); padding: 20px; }
+.win11 .hn-card { width: min(520px, 100%); max-height: 100%; overflow: auto; background: #fff; border-radius: 8px; box-shadow: 0 0 8px rgba(0, 0, 0, .12), 0 32px 64px rgba(0, 0, 0, .14); padding: 18px 20px; }
+.win11 .hn-ch { display: flex; align-items: center; margin-bottom: 8px; }
+.win11 .hn-ch h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
+.win11 .hn-card p { margin: 0 0 10px; }
+.win11 .hn-card fieldset { border: 0; margin: 0 0 10px; padding: 0; }
+.win11 .hn-card legend { font-weight: 600; margin-bottom: 6px; }
+.win11 .hn-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--hn-st); border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+.win11 .hn-opt:has(input:checked) { border-color: var(--hn-brand); background: var(--hn-brand-bg); }
+.win11 .hn-opt.off { opacity: .55; cursor: default; }
+.win11 .hn-opt input { margin-top: 3px; accent-color: var(--hn-brand); }
+.win11 .hn-opt span { display: flex; flex-direction: column; }
+.win11 .hn-opt small { color: var(--hn-fg3); font-size: 12.5px; line-height: 17px; }
+.win11 .hn-tl { margin: 0 0 6px; padding: 8px 10px 8px 26px; background: #fafafa; border-radius: 4px; font-size: 13px; max-height: 150px; overflow: auto; }
+.win11 .hn-cf { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+/* locked */
+.win11 .hn-lock { position: absolute; inset: 0; display: grid; place-items: center; background: #eef0f4; padding: 24px; }
+.win11 .hn-lockcard { max-width: 420px; padding: 28px 30px; background: #fff; border: 1px solid #e1e3e8; border-radius: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .06); }
+.win11 .hn-lockcard svg { width: 64px; height: 64px; margin: 0 auto 12px; filter: grayscale(.6); opacity: .75; }
+.win11 .hn-lockcard h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin: 0 0 8px; }
+.win11 .hn-lockcard p { margin: 6px 0; }
+
+/* narrow windows: schema goes on top */
+@container (max-width: 760px) { .win11 .hn-qpage { flex-direction: column; } .win11 .hn-side { width: auto; max-height: 150px; } }
+.win11 .hn-main { container-type: inline-size; }

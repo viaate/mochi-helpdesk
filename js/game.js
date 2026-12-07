@@ -79,11 +79,12 @@
   const socOpen = () => !!S && (S.ti >= TK.idx('t19') || S.final);
   // Every ticket done and Kiwi's last talk heard. (S.final alone is from the old 27-ticket ending: those players get chapters 10-12.)
   const allDone = () => !!(S && S.final && S.fin >= 2);
-  // The Kali Linux VM switches on in chapter 10.
-  const kaliOn = () => !!S && (S.ti >= TK.idx('t28') || allDone());
+  // The Kali Linux VM switches on in chapter 10 (or right away with CompTIA Linux+).
+  const kaliOn = () => !!S && (S.ti >= TK.idx('t28') || allDone() || hasCert('linuxplus'));
   // Certifications from Byte Mart unlock tools on DC01, side jobs in the menu, and a Wi-Fi adapter for Kali.
   const hasCert = id => !!(S && S.certs && S.certs[id]);
-  const PERK = { wifi: () => hasCert('netplus'), vuln: () => hasCert('secplus') || hasCert('pentest'), web: () => hasCert('pentest'), kaliwifi: () => hasCert('linuxplus') };
+  const PERK = { wifi: () => hasCert('netplus'), vuln: () => hasCert('secplus') || hasCert('pentest') || hasCert('cysa'), web: () => hasCert('pentest'), kaliwifi: () => hasCert('linuxplus'),
+    services: () => hasCert('aplus'), hunt: () => hasCert('sc200'), intel: () => hasCert('cysa'), linuxadmin: () => hasCert('linuxplus') };
   window.PERKS = k => !!(PERK[k] && PERK[k]());
   const npcName = id => (NPCS.find(n => n.id === id) || { name: 'Kiwi' }).name;
   // Coworker PCs you can sit at, and where they are in the office.
@@ -246,6 +247,7 @@
       if (t && n.id === t.npc && kind !== 'walk') n.bubble = S.phase === 'todo' ? '!' : '...';
       if (t && kind === 'walk' && n.id === 'kiwi') n.bubble = S.phase === 'todo' || walkDone ? '!' : '...';
       if (!t && !allDone() && n.id === 'kiwi') n.bubble = '!';
+      if (!n.bubble && n.visible && jobFor(n.id)) n.bubble = 'job';
     }
     const props = doneId('t8') ? [{ k: 'postcard', x: 29, y: 16, visible: true, solid: true, id: 'postcard' }] : [];
     if (walkOn()) for (const s of t.spots) if (!S.walk.found.includes(s.id)) props.push(Object.assign({}, s.prop, { id: 'spot:' + s.id, visible: true, solid: true }));
@@ -274,6 +276,14 @@
     save(true); hud();
     showLesson(t, after);
   }
+  // A side job this coworker can offer right now (cert owned, not done yet).
+  const jobFor = id => TK.SIDE.find(x => x.npc === id && hasCert(x.cert) && !sideDone(x.id)) || null;
+  const teaseFor = id => TK.SIDE.find(x => x.npc === id && !hasCert(x.cert)) || null;
+  function offerJob(n, j) {
+    const who = n.name, c = SH.CERTS.find(x => x.id === j.cert);
+    say([{ who, text: `Oh! You're ${c ? c.name : ''} certified now? Perfect timing.` }, { who, text: j.body },
+      { who, text: `Side job #${j.num}: "${j.title}". Can you help?`, choices: [{ label: 'Let\'s do it', then: () => startSide(j.id) }, { label: 'Maybe later' }] }]);
+  }
   function talk(n) {
     faceTo(n);
     const t = cur(), kind = kindOf(t);
@@ -290,8 +300,16 @@
     }
     if (n.id === 'kiwi' && !t && !allDone()) return finale();
     if (n.id === 'kiwi' && t && S.phase === 'active') return say([{ who, text: 'Stuck? That\'s normal. Want to see the lesson again?', choices: [{ label: 'Yes please', then: () => showLesson(t) }, { label: 'No thanks' }] }]);
+    const job = jobFor(n.id);
+    if (job && !(t && S.phase === 'active' && t.npc === n.id)) return offerJob(n, job);
     const lines = n.chat;
     S.talks[n.id] = ((S.talks[n.id] || 0) + 1);
+    const tease = teaseFor(n.id);
+    if (tease && S.talks[n.id] % 3 === 2) {
+      const c = SH.CERTS.find(x => x.id === tease.cert);
+      save();
+      return say([{ who: n.name, text: `Psst. If you ever earn ${c ? c.name : 'a certification'}, I've got a job for you: "${tease.title}". Byte Mart sells the exam, in the break room!` }]);
+    }
     const doneMine = TK.LIST.filter(x => x.npc === n.id && S.done[x.id]);
     const thanks = doneMine.length && S.talks[n.id] % 3 === 1 ? [`Thanks again for fixing "${doneMine[doneMine.length - 1].title}"!`] : [];
     say(thanks.concat(lines[S.talks[n.id] % lines.length]).map(x => ({ who, text: x })));
@@ -378,7 +396,7 @@
     machine = machine || 'DC01';
     SFX.open();
     if (t && S.phase === 'active' && kind !== 'walk') {
-      if (kind === 'pc' && machine === 'DC01' && owns('quickassist')) return say([{ who: '', text: `This ticket is on ${t.machine}: ${t.where}. You have Quick Assist, so you can connect from here!`, choices: [{ label: 'Connect with Quick Assist', then: () => quickAssist(t) }, { label: 'Open DC01 instead', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }, { label: 'Never mind' }] }]);
+      if (kind === 'pc' && machine === 'DC01' && hasQA()) return say([{ who: '', text: `This ticket is on ${t.machine}: ${t.where}. You have Quick Assist, so you can connect from here!`, choices: [{ label: 'Connect with Quick Assist', then: () => quickAssist(t) }, { label: 'Open DC01 instead', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }, { label: 'Never mind' }] }]);
       if (kind === 'pc' && machine === 'DC01') return say([{ who: '', text: `This ticket gets fixed on ${t.machine}: ${t.where}. Go sit there!`, choices: [{ label: 'On my way' }, { label: 'Open DC01 anyway', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }] }]);
       return openConsole({ mode: 'ticket', t, machine });
     }
@@ -522,11 +540,21 @@
   const onChanged = () => { if (CON.mode !== 'practice') save(); };
   const ADMIN_PROMPT = 'PS C:\\Users\\Administrator> ';
   // Every tool is on DC01's desktop from the start, like a real server. Coworker PCs get the PC tools.
-  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali', 'wifi', 'vuln'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
+  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'services', 'winsec', 'portal', 'hunt', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali', 'wifi', 'vuln', 'intel'], PC_EXTRA = ['taskmgr', 'settings', 'services', 'winsec'];
   const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
-  const appOn = id => id === 'kali' ? kaliOn() : id === 'wifi' || id === 'vuln' ? window.PERKS(id) : true;
+  const CERT_APPS = ['wifi', 'vuln', 'services', 'hunt', 'intel'];
+  const appOn = id => id === 'kali' ? kaliOn() : CERT_APPS.includes(id) ? window.PERKS(id) : true;
   // Apps that aren't switched on yet stay off the desktop and the Start menu (search still finds them, with a note).
-  function syncLocked(root) { if (root) root.querySelectorAll('.w11-dicon[data-app], .w11-grid [data-app]').forEach(b => { if (DC_EXTRA.includes(b.dataset.app)) b.hidden = !appOn(b.dataset.app); }); }
+  const LOCK_BY = { wifi: 'CompTIA Network+ at Byte Mart', vuln: 'CompTIA Security+, CySA+ or PenTest+ at Byte Mart', services: 'CompTIA A+ at Byte Mart', hunt: 'Microsoft SC-200 at Byte Mart', intel: 'CompTIA CySA+ at Byte Mart', kali: 'CompTIA Linux+ at Byte Mart, or reach chapter 10' };
+  function syncLocked(root) {
+    if (!root) return;
+    root.querySelectorAll('.w11-dicon[data-app], .w11-grid [data-app]').forEach(b => {
+      const id = b.dataset.app; if (!LOCK_BY[id]) return;
+      const off = !appOn(id);
+      b.hidden = false; b.classList.toggle('w11-locked', off);
+      if (off) b.title = `Locked: earn ${LOCK_BY[id]}`; else b.removeAttribute('title');
+    });
+  }
   function extraApp(id, machine) {
     const x = window.APPS_EXTRA[id], key = machine + '|' + id;
     return { id, title: x.title, short: x.short, icon: x.icon, size: x.size || [0.8, 0.8], kind: x.kind || 'App', keywords: x.keywords || [], desktop: !x.hidden, hidden: !!x.hidden, searchable: x.searchable,
@@ -580,7 +608,7 @@
     // One screen at a time (the DC01 root may still be an empty placeholder).
     document.querySelectorAll('#console .screen > .w11-root').forEach(r => { r.hidden = r !== d.root; });
     CON.desk = d.api;
-    if (machine === 'DC01') syncLocked(d.root);
+    syncLocked(d.root);
     WIKI.el = CON.wikiEls[machine] || null;
     $('#console .bezel .brand').textContent = `mochi\u2661book \u00b7 ${machine}`;
   }
@@ -645,9 +673,9 @@
   const cpKey = () => CON.mode + ':' + (CON.t ? CON.t.id : 'sandbox') + ':' + (CON.mode === 'ticket' ? S.start : CON.mode === 'practice' ? CON.practice.start : 0);
   function cpHTML() {
     if (CON.t && (kindOf(CON.t) === 'call')) return '';
-    const n = count('checkpoint'), has = CON.cp && CON.cp.key === cpKey();
-    if (!n && !has) return '';
-    return `<div class="cpbox"><p class="need-h">VM checkpoint</p><div class="nbtns">${n ? `<button data-n="cpsave" title="Uses one checkpoint">Save checkpoint (${n} left)</button>` : ''}${has ? `<button data-n="cpload">Apply checkpoint <small>${esc(new Date(CON.cp.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}</small></button>` : ''}</div></div>`;
+    const free = hasCert('pentest'), n = count('checkpoint'), has = CON.cp && CON.cp.key === cpKey();
+    if (!n && !has && !free) return '';
+    return `<div class="cpbox"><p class="need-h">VM checkpoint</p><div class="nbtns">${free ? '<button data-n="cpsave" title="Free with CompTIA PenTest+">Save checkpoint (free with PenTest+)</button>' : n ? `<button data-n="cpsave" title="Uses one checkpoint">Save checkpoint (${n} left)</button>` : ''}${has ? `<button data-n="cpload">Apply checkpoint <small>${esc(new Date(CON.cp.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}</small></button>` : ''}</div></div>`;
   }
   function renderNote() { $('aside.sticky').innerHTML = noteHTML() + cpHTML(); }
   function cmodal(html) {
@@ -664,8 +692,10 @@
     if (k === 'wiki') return CON.desk.open('wiki', 'home');
     if (k === 'check') return quickCheck();
     if (k === 'cpsave') {
-      if (!count('checkpoint')) return;
-      S.inv.checkpoint--; CON.cp = { key: cpKey(), world: JSON.parse(JSON.stringify(conWorld())), at: Date.now() };
+      const free = hasCert('pentest');
+      if (!free && !count('checkpoint')) return;
+      if (!free) S.inv.checkpoint--;
+      CON.cp = { key: cpKey(), world: JSON.parse(JSON.stringify(conWorld())), at: Date.now() };
       save(true); renderNote(); SFX.ok(); toast('Checkpoint saved. Try anything: Apply checkpoint puts every computer back the way it is right now.');
       return;
     }
@@ -824,7 +854,7 @@
     const shift = CON.mode === 'practice' && CON.practice.shift, side = CON.mode === 'practice' && !!CON.practice.side;
     const firstSide = side && !sideDone(t.id), nst = stars.filter(Boolean).length;
     const xp = !r.fixed ? 0 : xpWith(CON.mode === 'ticket' ? ticketXp(r) : side ? (firstSide ? 120 + 20 * nst : 30 + 10 * nst) : shift ? 30 + 10 * nst : 0);
-    const pay = CON.mode === 'ticket' || shift ? payFor(r, shift) : side ? sidePay(r, firstSide) : null;
+    const pay = CON.mode === 'ticket' || shift ? payFor(r, shift, t) : side ? sidePay(r, firstSide, t) : null;
     const btns = !r.fixed ? '<button class="pri" data-x="back">Keep working</button>' : CON.mode === 'ticket' ? '<button class="pri" data-x="done">Yay! Back to the office</button>'
       : shift ? '<button data-x="done">End my shift</button><button class="pri" data-x="next">Next ticket \u2192</button>' : '<button class="pri" data-x="done">Nice! Close</button>';
     const m = cmodal(resultHTML(t, r, TK.noteFor(t, w, start, ctx), xp, btns, pay));
@@ -851,7 +881,7 @@
   }
   // Results for tickets that don't happen on a computer (the security walk, phone calls).
   function worldResult(t, r) {
-    const stars = [r.fixed, r.verified, r.tidy], xp = xpWith(ticketXp(r)), pay = payFor(r, false);
+    const stars = [r.fixed, r.verified, r.tidy], xp = xpWith(ticketXp(r)), pay = payFor(r, false, t);
     const note = TK.noteFor(t, S.world || { log: [] }, S.start, { walk: S.walk, call: S.call });
     const m = modal(resultHTML(t, r, note, xp, r.fixed ? '<button class="pri" data-x="done">Yay!</button>' : '<button class="pri" data-x="back">Keep going</button>', pay), 'wide');
     if (r.fixed) { SFX.win(); confetti(m); } else SFX.bad();
@@ -866,7 +896,7 @@
     const after = () => {
       hud();
       // Sometimes the coworker slips you a tip.
-      const tip = t.npc !== 'kiwi' && kindOf(t) !== 'call' && Math.random() < 0.4 ? 10 + 5 * Math.floor(Math.random() * 5) : 0;
+      const tip = t.npc !== 'kiwi' && kindOf(t) !== 'call' && Math.random() < (hasCert('aplus') ? 0.65 : 0.4) ? 10 + 5 * Math.floor(Math.random() * 5) : 0;
       const tipLine = tip ? [{ who, text: `Oh, and this is for you! *slips you ${tip} coins* ♡` }] : [];
       say(t.thanks.map(x => ({ who, text: x })).concat(tipLine), () => {
         if (tip) earn(tip, true);
@@ -884,11 +914,12 @@
   }
   // Side jobs: extra tickets that certifications unlock. They happen on the finished office, on DC01.
   const sideDone = id => (S && S.side && S.side[id]) || null;
-  function sidePay(r, first) {
+  function sidePay(r, first, t) {
     if (!r.fixed) return null;
     const stars = [r.fixed, r.verified, r.tidy].filter(Boolean).length;
     const lines = [[first ? 'Side job, first time' : 'Side job again', first ? 60 : 20], [`${stars} star${stars > 1 ? 's' : ''}`, (first ? 25 : 10) * stars]];
     if (first && stars === 3) lines.push(['Perfect first try', 100]);
+    lines.push(...perkLines(r, t, false, lines.reduce((a, l) => a + l[1], 0)));
     const base = lines.reduce((a, l) => a + l[1], 0), total = Math.round(base * bonus());
     if (certCount()) lines.push([`Certifications +${certCount() * 10}%`, total - base]);
     return { lines, total, streak: S.streak || 0 };
@@ -898,7 +929,7 @@
     const c = SH.CERTS.find(x => x.id === t.cert);
     if (!hasCert(t.cert)) { toast(`Earn ${c ? c.name : 'that certification'} at Byte Mart to unlock this side job.`); return; }
     SFX.open();
-    openConsole({ mode: 'practice', t, machine: 'DC01', practice: { side: id, i: -1, world: TK.sideWorld(id), start: Date.now() } });
+    openConsole({ mode: 'practice', t, machine: t.kind === 'pc' ? t.machine : 'DC01', practice: { side: id, i: -1, world: TK.sideWorld(id), start: Date.now() } });
     toast(`Side job: #${t.num} ${t.title}`);
   }
   // Shift mode: random tickets you've already done, on a fresh server, for bonus XP.
@@ -1073,7 +1104,7 @@
       if (k === 'home') wikiGo('home');
     });
   }
-  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali', 'wifi', 'vuln'];
+  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali', 'services', 'wifi', 'vuln', 'hunt', 'intel'];
   function wikiGo(page, noHist) {
     if (!WIKI.el) return;
     if (!noHist && page !== WIKI.page) { WIKI.back.push(WIKI.page); WIKI.fwd = []; }
@@ -1153,7 +1184,7 @@
     if (page === 'tools' || TOOL_SECS.includes(page)) {
       const sec = (id, h, open, body, ps) => `<section class="wk-tool" id="wk-${id}"><h2>${h}</h2><p class="wk-opens"><b>Open it:</b> ${open}</p>${body}${ps && ps.length ? `<p class="wk-sub">PowerShell</p>${ps.map(x => codeBlock([x], true)).join('')}` : ''}</section>`;
       return { title: 'Tools guide', path: 'tools', anchor: TOOL_SECS.includes(page) ? page : null, html: `<h1>Tools guide</h1><p>Every window you use at Mochi Co. is a copy of the real one in Windows 11 or Windows Server, so all of this works at a real job too.</p>
-        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : [], window.PERKS('wifi') ? [['wifi', 'Wi-Fi Analyzer']] : [], window.PERKS('vuln') ? [['vuln', 'Vulnerability Scanner']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
+        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : [], window.PERKS('services') ? [['services', 'Services']] : [], window.PERKS('wifi') ? [['wifi', 'Wi-Fi Analyzer']] : [], window.PERKS('vuln') ? [['vuln', 'Vulnerability Scanner']] : [], window.PERKS('hunt') ? [['hunt', 'Advanced hunting']] : [], window.PERKS('intel') ? [['intel', 'Threat Intelligence']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
         sec('taskmgr', 'Task Manager', 'press <b>Ctrl+Shift+Esc</b>, or right-click the taskbar and choose <b>Task Manager</b>.',
           `<ul><li><b>Processes</b> shows what's running. Click the <b>CPU</b> or <b>Memory</b> column to sort, so the hungriest thing is on top.</li><li>Right-click a process and choose <b>End task</b> to stop it now. It may come back at the next restart.</li><li><b>Startup apps</b> lists what starts when you sign in. Right-click and <b>Disable</b> to stop it starting. Look at the <b>Command line</b> column: a weird folder like AppData\\Temp is a red flag.</li><li>Watch for look-alike names: <code>svch0st.exe</code> (a zero) is not the real <code>svchost.exe</code>.</li></ul>`) +
         sec('settings', 'Settings: Apps', 'Start > <b>Settings</b> > <b>Apps</b> > <b>Installed apps</b>.',
@@ -1182,15 +1213,30 @@
           `<p>Security teams use Kali Linux because it comes with hundreds of tools for checking networks, files and traffic. You type commands in the <b>terminal</b>. The <a href="#" data-go="linux">Linux cheat sheet</a> lists every command this VM knows.</p>
           <ul><li><b>The prompt</b> <code>\u250c\u2500\u2500(kali\u327fkali)-[~]</code> says who you are (kali), which computer (kali) and which folder (<code>~</code> is your home folder, /home/kali).</li><li><b>Tab</b> finishes names, <b>Up arrow</b> repeats, <b>Ctrl+C</b> stops a running command, <b>clear</b> wipes the screen.</li><li><b>Files:</b> <code>ls -la</code> lists everything (dot-files are hidden), <code>cd</code> moves, <code>cat</code> reads, <code>nano</code> edits, <code>rm</code> deletes (no Recycle Bin!).</li><li><b>Search:</b> <code>grep WORD file</code> finds lines. A pipe <code>|</code> feeds one command into the next: <code>strings evidence.bin | grep http</code>.</li><li><b>Hashes:</b> <code>sha256sum file</code> prints a file\'s fingerprint. <code>sha256sum -c list.txt</code> checks files against a list.</li><li><b>Network:</b> <code>ip a</code> (your address), <code>ping</code> (is it up?), <code>nmap -sn 10.0.0.0/24</code> (who\'s on the network), <code>nmap -sV IP</code> (open ports and programs), <code>curl http://IP</code> (read a web page), <code>dig NAME</code> (look up an address).</li><li><b>Packets:</b> <code>tcpdump -r file.pcap -n</code> reads a capture. Add <code>host IP</code> to see one address.</li></ul>
           <p><b>The rule:</b> only scan what you own or have written permission to test. At Mochi Co. that\'s <code>10.0.0.0/24</code>, and it\'s written down in <code>scope.txt</code>. Scanning other people\'s computers can be against the law, even if you mean well.</p>`) : '') +
+        (window.PERKS('services') ? sec('services', 'Services (services.msc)', 'the <b>Services</b> icon on any computer\'s desktop, or Start > type <b>services.msc</b>. Task Manager\'s Services tab has <b>Open Services</b> too (unlocked by CompTIA A+).',
+          `<p>A <b>service</b> is a program Windows runs in the background, with no window: printing, Windows Update, Defender and more.</p>
+          <ul><li><b>Status</b> says if it's running now. <b>Startup type</b> says what happens when the PC starts: <b>Automatic</b> starts it every time, <b>Manual</b> only when something asks, <b>Disabled</b> never (it can't even be started by hand).</li><li>Double-click a service for its <b>Properties</b>: change the Startup type, then <b>Apply</b>. Start, Stop and Restart are on the toolbar and the right-click menu.</li><li>Some services are protected, like Windows Defender. Windows says <b>Access is denied</b> if you try to stop them. That's on purpose.</li><li>A program that keeps coming back after <b>End task</b> usually has a service restarting it. Find the service, or better, uninstall the program in <b>Settings > Apps</b>.</li><li><b>Print queue stuck?</b> In Settings > Bluetooth & devices > Printers, open the printer's queue and cancel only the stuck job. If it just says Deleting, <b>restart the Print Spooler</b> service.</li></ul>`,
+          ['Get-Service Spooler', 'Restart-Service Spooler', "Set-Service wuauserv -StartupType Manual"]) : '') +
         (window.PERKS('wifi') ? sec('wifi', 'Wi-Fi Analyzer', 'the <b>Wi-Fi Analyzer</b> icon on DC01\'s desktop (unlocked by CompTIA Network+).',
           `<ul><li><b>Listening from</b> picks which of our access points does the listening. Each one hears the networks near it, so switch to hear another room.</li><li><b>Networks</b> lists every Wi-Fi network heard: signal (dBm: -40 is right next to you, -85 is far away), channel, and security. Click one to see the room where it's loudest.</li><li><b>Channels</b> draws each network as a hill. On 2.4 GHz a network is about 5 channels wide, so only <b>1, 6 and 11</b> don't overlap. 5 GHz channels don't overlap at all.</li><li><b>Access points</b> changes our access points' channels and turns the 5 GHz radio on or off. Scan again to check the status.</li><li><b>Rogue access point:</b> a network that pretends to be ours. Mark it <b>Rogue</b>, find it (it's loudest near where it's plugged in), unplug it and report it. Never attack or jam it.</li></ul>`) : '') +
-        (window.PERKS('vuln') ? sec('vuln', 'Vulnerability Scanner', 'the <b>Vulnerability Scanner</b> icon on DC01\'s desktop (unlocked by CompTIA Security+ or PenTest+).',
-          `<ul><li><b>New scan:</b> type the targets (<code>10.0.0.0/24</code> is the whole office). It refuses anything outside our network.</li><li><b>Credentialed checks</b> let the scanner sign in to DC01 with its own read-only account and read Group Policy and groups. They find far more.</li><li><b>Web app checks</b> (CompTIA PenTest+) read what our web servers show, like open folders.</li><li>Each finding has a <b>CVSS</b> score from 0 to 10. Fix <b>Critical</b> and <b>High</b> first, then plan the rest.</li><li>Fix things in the real tools (Firewall, Group Policy, AD Users and Computers), then <b>scan again</b>. The results show what's fixed since last time.</li><li>Found passwords? Never open or use them. Report them.</li></ul>`) : '') };
+        (window.PERKS('vuln') ? sec('vuln', 'Vulnerability Scanner', 'the <b>Vulnerability Scanner</b> icon on DC01\'s desktop (unlocked by CompTIA Security+, CySA+ or PenTest+).',
+          `<ul><li><b>New scan:</b> type the targets (<code>10.0.0.0/24</code> is the whole office). It refuses anything outside our network.</li><li><b>Credentialed checks</b> let the scanner sign in to DC01 with its own read-only account and read Group Policy and groups. They find far more.</li><li><b>Web app checks</b> (CompTIA PenTest+) read what our web servers show, like open folders.</li><li>Each finding has a <b>CVSS</b> score from 0 to 10. Fix <b>Critical</b> and <b>High</b> first, then plan the rest.</li><li>Fix things in the real tools (Firewall, Group Policy, AD Users and Computers), then <b>scan again</b>. The results show what's fixed since last time.</li><li>Found passwords? Never open or use them. Report them.</li></ul>`) : '') +
+        (window.PERKS('hunt') ? sec('hunt', 'Advanced hunting', 'the <b>Advanced hunting</b> icon on DC01\'s desktop, or Mochi Security Center > <b>Hunting</b> (unlocked by Microsoft SC-200).',
+          `<p>Advanced hunting asks questions of the security data from every device and mailbox, in <b>KQL</b> (Kusto Query Language).</p>
+          <ul><li>Start with a table name (<code>EmailEvents</code>, <code>UrlClickEvents</code>, <code>DeviceProcessEvents</code>, <code>DeviceFileEvents</code>), then add <code>| where</code> lines. Press <b>Shift+Enter</b> to run.</li><li>Click any value and choose <b>Filter on this value</b>. Hunt by <b>SHA256</b>, not by file name, because attackers rename files.</li><li>To act on results, keep the key columns: NetworkMessageId and RecipientEmailAddress for email, DeviceName and SHA256 for files. Tick the rows, then <b>Take actions</b>.</li><li>Alerts only show what was caught. Hunting finds the copy that <b>didn't</b> raise an alert.</li><li>Run the query again to check your work. The <b>Action center</b> lists everything you did.</li></ul>`) : '') +
+        (window.PERKS('intel') ? sec('intel', 'Threat Intelligence', 'the <b>Threat Intelligence</b> icon on DC01\'s desktop (unlocked by CompTIA CySA+).',
+          `<ul><li><b>Bulletins</b> are threat warnings from the Bakery-ISAC. Indicators are <b>defanged</b> (<code>203.0.113[.]66</code>) so nobody clicks them by accident.</li><li>Press <b>Look up</b> on an indicator, or paste an IP address, domain, URL or SHA-256 hash. Read the <b>Reputation</b>, the <b>Owner</b>, the analyst note and <b>Seen in our network</b>.</li><li><b>Look before you block.</b> Shared lists get things wrong. Services like Microsoft 365 or a real supplier sometimes end up on them, and blocking those breaks the bakery.</li><li>For a Malicious one, press <b>Add indicator</b>. <b>Block execution</b> stops every device with Defender from connecting to it. For files, use <b>Block and remediate</b> with the file's <b>hash</b>, because anyone can rename a file.</li><li>Open <b>Indicators</b> at the end to check your list.</li></ul>`) : '') };
     }
     if (page === 'linux') {
       const K = window.KALI, H = (K && K.HELP) || {};
       return { title: 'Linux cheat sheet', path: 'linux', html: `<h1>Linux cheat sheet</h1><p>Every command the Kali Linux VM on DC01 knows. These are real Linux commands, so they work on any Linux computer (and on a Mac, mostly). Click a dark command to put it at the Kali prompt, swap any CAPITAL words, then press Enter. In the terminal, <code>man ls</code> explains a command and <code>help</code> lists them all.</p>` +
         (K ? K.GROUPS.map(([g, list]) => `<h2>${esc(g)}</h2><ul class="wk-lnx">${list.filter(c => H[c]).map(c => `<li><button type="button" class="shc" data-kali="${esc(c)} ">${esc(H[c][0])}</button><span>${esc(H[c][1])}</span></li>`).join('')}</ul>`).join('') : '') +
+        `<h2>Linux admin (CompTIA Linux+)</h2>${window.PERKS('linuxadmin') ? '' : '<p class="muted">These need CompTIA Linux+ from Byte Mart. Until then Kali says "command not found".</p>'}<ul>
+          <li><code>df -h</code> shows how full each disk is. <code>du -sh /var/log/* | sort -h</code> finds what is using the space.</li>
+          <li><code>crontab -l</code> lists your scheduled jobs. <code>sudo crontab -l</code> lists root's. <code>crontab -e</code> edits them in nano.</li>
+          <li><code>systemctl status ssh</code> shows if a service is running. <code>sudo systemctl restart ssh</code> loads new settings. <code>journalctl -u ssh</code> shows its log.</li>
+          <li><code>ls -l</code> shows who owns a file and its permissions. <code>chmod 600 file</code> makes it private to you.</li>
+          <li><code>sudo sshd -t</code> checks the SSH config before you restart. <code>ss -tln</code> shows which ports are listening.</li></ul>` +
         `<h2>Handy tricks</h2><ul><li><b>Tab</b> finishes file names. <b>Up arrow</b> brings back your last command.</li><li><code>|</code> (a pipe) sends one command's output into the next: <code>cat inventory.csv | grep Laptop | wc -l</code> counts the laptops.</li><li><code>&gt;</code> saves output to a file (replacing it). <code>&gt;&gt;</code> adds to the end.</li><li><code>~</code> means your home folder, <code>.</code> is this folder, <code>..</code> is the one above.</li><li><code>sudo</code> runs one command as the boss (root). Only use it when a command says it needs root.</li></ul>` };
     }
     if (page === 'careers') {
@@ -1233,13 +1279,32 @@
   const SH = window.SHOP;
   const owns = id => !!(S && S.inv && S.inv[id]);
   const count = id => (S && S.inv && +S.inv[id]) || 0;
+  const hasQA = () => owns('quickassist') || hasCert('aplus'); // CompTIA A+ includes Quick Assist
   const certCount = () => (S && S.certs ? Object.keys(S.certs).length : 0);
   const bonus = () => 1 + 0.1 * certCount(); // every certification: +10% coins and XP
-  const labIncome = () => SH.ITEMS.filter(i => i.cat === 'lab' && owns(i.id)).reduce((a, i) => a + i.income, 0);
+  const labIncome = () => Math.round(SH.ITEMS.filter(i => i.cat === 'lab' && owns(i.id)).reduce((a, i) => a + i.income, 0) * (hasCert('netplus') ? 1.5 : 1)); // Network+: x1.5
   const certPrice = c => (S.retake && S.retake[c.id] ? Math.round(c.price / 2) : c.price);
   const coinIcon = '<i class="coin" aria-hidden="true"></i>';
   const TOFU = { species: 'cat', fur: '#f4efe9', shirt: '#ffd1e1', acc: 'bow' };
   const ACC_NAMES = { party: 'Party hat', shades: 'Shades', wizard: 'Wizard hat', crown: 'Crown' };
+  for (const c of SH.CERTS) if (c.bundle) ACC_NAMES[c.bundle.wear[0]] = c.bundle.wear[1];
+  const certWears = () => SH.CERTS.filter(c => c.bundle && hasCert(c.id)).map(c => c.bundle.wear);
+  // What a certification gives you, as a list (Byte Mart cards, the exam pass screen).
+  const sidePotential = (c, got) => Math.round(235 * (1 + 0.1 * (certCount() + (got ? 0 : 1))));
+  function bundleHTML(c, got) {
+    const b = c.bundle; if (!b) return '';
+    const jobs = TK.SIDE.filter(x => x.cert === c.id);
+    return `<ul class="bundle">
+      <li class="b-tool"><b>Tool:</b> ${esc(b.tool)}</li>
+      ${jobs.length ? `<li class="b-jobs"><b>${jobs.length} side job${jobs.length > 1 ? 's' : ''}:</b> ${jobs.map(j => `"${esc(j.title)}"`).join(', ')} <small>(up to ${sidePotential(c, got)} coins each on a perfect first try)</small></li>` : ''}
+      <li class="b-perk"><b>Perk:</b> ${esc(b.perk)}</li>
+      <li class="b-wear"><span class="bwear" data-wearprev="${esc(b.wear[0])}"></span><b>Wearable:</b> ${esc(b.wear[1])}</li>
+      <li class="b-plus"><b>+10% coins and XP</b> on everything, for good.</li></ul>`;
+  }
+  function fillWearPrev(root) {
+    if (!root || !S || !S.player) return;
+    root.querySelectorAll('[data-wearprev]').forEach(el => { if (el.firstChild) return; const c = spriteImg(Object.assign({}, S.player.spec, { acc: el.dataset.wearprev }), 'down', 2); el.appendChild(c); });
+  }
   const HOWTO = { pager: 'Look for the pink arrow over your head.', duck: 'It\'s on your desk now. Press Check my work on the computer and the duck chimes in.', scooter: 'Zoom zoom! Hold Shift for turbo.',
     predict: 'In PowerShell, start typing and press the Right arrow to take the gray suggestion.', quickassist: 'For a coworker\'s PC ticket, sit at YOUR computer and pick Quick Assist.', tofu: 'Tofu stretches, yawns, and trots over to you.',
     rgb: 'Go look at your desk in the IT room!', kbd: 'Clack clack clack. (Turn sound on in Settings.)', checkpoint: 'On the computer, press Checkpoint on the sticky note.' };
@@ -1261,13 +1326,22 @@
     b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.coin();
   }
   // What a finished ticket pays: coins for the fix and each star, a 3-star streak bonus, homelab income, certification bonus.
-  function payFor(r, shift) {
+  // Certification perks that show up on the payout.
+  function perkLines(r, t, shift, base) {
+    const out = [], right = (r.items || []).filter(i => i.finding && i.ok).length;
+    if (hasCert('cysa') && right) out.push([`CySA+: ${right} finding${right > 1 ? 's' : ''} right`, 10 * right]);
+    if (shift && hasCert('sc200')) out.push(['SC-200: shift pay +50%', Math.round(base * 0.5)]);
+    if (t && (t.term || t.cert === 'linuxplus') && hasCert('linuxplus')) out.push(['Linux+: Kali ticket +25%', Math.round(base * 0.25)]);
+    return out;
+  }
+  function payFor(r, shift, t) {
     if (!r.fixed) return null;
     const stars = [r.fixed, r.verified, r.tidy].filter(Boolean).length;
     const lines = [[shift ? 'Shift ticket' : 'Ticket fixed', shift ? 20 : 40], [`${stars} star${stars > 1 ? 's' : ''}`, (shift ? 10 : 20) * stars]];
     const streak = stars === 3 ? (S.streak || 0) + 1 : 0;
     if (streak >= 2) lines.push([`3-star streak ×${streak}`, 10 * Math.min(streak - 1, 5)]);
-    const lab = labIncome(); if (lab) lines.push(['Homelab', lab]);
+    const lab = labIncome(); if (lab) lines.push([hasCert('netplus') ? 'Homelab (Network+ \u00d71.5)' : 'Homelab', lab]);
+    lines.push(...perkLines(r, t, shift, lines.reduce((a, l) => a + l[1], 0)));
     const base = lines.reduce((a, l) => a + l[1], 0), total = Math.round(base * bonus());
     if (certCount()) lines.push([`Certifications +${certCount() * 10}%`, total - base]);
     return { lines, total, streak };
@@ -1304,7 +1378,7 @@
     if (S.phase === 'todo') { if (kind === 'call') return { x: 26, y: 5 }; const n = W.npcs.find(x => x.id === t.npc); return n ? { x: n.x, y: n.y } : null; }
     if (kind === 'walk') return S.walk && S.walk.found.length >= t.spots.length ? { x: 21, y: 4 } : null;
     if (kind === 'call') return { x: 26, y: 5 };
-    if (kind === 'pc' && !owns('quickassist')) { const sp = PCS[t.machine].spark; return { x: Math.floor(sp.x), y: Math.ceil(sp.y) }; }
+    if (kind === 'pc' && !hasQA()) { const sp = PCS[t.machine].spark; return { x: Math.floor(sp.x), y: Math.ceil(sp.y) }; }
     return { x: 24, y: 5 };
   }
   // Kiwi tells old saves about coins (with back pay) the first time.
@@ -1335,7 +1409,7 @@
     SFX.open();
     say([{ who, text: `${it.q} (${q.tokens} question${q.tokens > 1 ? 's' : ''} waiting)`, choices: shuffled(it.opts.map((o, j) => j), i + 3).map(j => ({ label: it.opts[j], then: () => {
       q.tokens--; q.seen.push(i);
-      if (j === 0) { SFX.ok(); const n = earn(20); say([{ who, text: `Correct! +${n} coins. ${it.why}` }]); }
+      if (j === 0) { SFX.ok(); const dbl = hasCert('secplus'), n = earn(dbl ? 40 : 20); say([{ who, text: `Correct! +${n} coins${dbl ? ' (Security+ pays double)' : ''}. ${it.why}` }]); }
       else { SFX.bad(); save(); say([{ who, text: `Not quite. It's "${it.opts[0]}". ${it.why}` }]); }
       hud();
     } })) }]);
@@ -1357,13 +1431,14 @@
       const short = S.coins < price, conf = confirmId === it.id;
       return `<button class="buy${conf ? ' conf' : ''}" data-buy="${it.id}" ${short ? 'disabled' : ''}>${conf ? (label ? `Tap again to pay ${price}` : 'Tap again to buy') : `${label ? esc(label) + ' ' : ''}${coinIcon}${price}`}</button>${short ? `<small class="need">${price - S.coins} more coins</small>` : ''}`;
     };
-    const cardOf = (it, side, extra) => `<div class="sitem${owns(it.id) && it.cat !== 'supply' ? ' own' : ''}"><i class="sic">${it.icon}</i><div class="sinfo"><h3>${esc(it.name)}</h3><p>${esc(it.desc || it.about)}</p>${it.real ? `<p class="sreal"><b>Real IT:</b> ${esc(it.real)}</p>` : ''}${extra || ''}</div><div class="sbuy">${side}</div></div>`;
+    const cardOf = (it, side, extra, foot) => `<div class="sitem${owns(it.id) && it.cat !== 'supply' ? ' own' : ''}"><i class="sic">${it.icon}</i><div class="sinfo"><h3>${esc(it.name)}</h3><p>${esc(it.desc || it.about)}</p>${it.real ? `<p class="sreal"><b>Real IT:</b> ${esc(it.real)}</p>` : ''}${extra || ''}</div><div class="sbuy">${side}</div>${foot ? `<div class="sfoot">${foot}</div>` : ''}</div>`;
     function sideFor(it) {
       if (it.cat === 'supply') {
         const n = count(it.id);
         const use = it.id === 'snack' ? `<button data-use="snack" ${n ? '' : 'disabled'}>Eat one</button>` : it.id === 'latte' ? `<button data-use="latte" ${n && S.buff !== 'latte' ? '' : 'disabled'}>${S.buff === 'latte' ? 'Latte active ♡' : 'Drink one'}</button>` : '';
         return priceBtn(it, it.price) + `<small class="have">You have ${n}</small>${use}`;
       }
+      if (it.id === 'quickassist' && hasCert('aplus') && !owns(it.id)) return '<span class="owned">Included with A+ ✓</span>';
       if (!owns(it.id)) return priceBtn(it, it.price);
       if (it.acc) return S.player.spec.acc === it.acc ? '<button data-wear="">Wearing ✓</button>' : `<button class="pri" data-wear="${it.acc}">Wear it</button>`;
       if (it.wall) return S.wall === it.wall ? '<button data-wall="">In use ✓</button>' : `<button class="pri" data-wall="${it.wall}">Use it</button>`;
@@ -1377,9 +1452,9 @@
       let html = `<p class="sblurb">${esc(CAT_BLURB[cat])}</p>`;
       if (cat === 'cert') {
         html += `<div class="sgrid">${SH.CERTS.map(c => {
-          const got = S.certs[c.id], price = certPrice(c);
-          const side = got ? `<span class="owned">Certified ✓</span><small class="have">${got.score} of 5</small>` : priceBtn(c, price, S.retake[c.id] ? 'Retake' : 'Take the exam');
-          return cardOf(Object.assign({}, c, { cat: 'cert', desc: c.about }), side, `<p class="sfor"><b>Jobs:</b> ${esc(c.job)}</p>${c.unlocks ? `<p class="sfor"><b>Unlocks:</b> ${esc(c.unlocks.text)}</p>` : ''}`);
+          const got = S.certs[c.id], price = certPrice(c), wear = c.bundle && c.bundle.wear[0];
+          const side = got ? `<span class="owned">Certified ✓</span><small class="have">${got.score} of 5</small>${wear ? (S.player.spec.acc === wear ? '<button data-wear="">Wearing ✓</button>' : `<button class="pri" data-wear="${wear}">Wear it</button>`) : ''}` : priceBtn(c, price, S.retake[c.id] ? 'Retake' : 'Take the exam');
+          return cardOf(Object.assign({}, c, { cat: 'cert', desc: c.about }), side, `<p class="sfor"><b>Jobs:</b> ${esc(c.job)}</p>`, `<p class="sfor"><b>${got ? 'You got' : 'What you get'}:</b></p>${bundleHTML(c, !!got)}`);
         }).join('')}</div>`;
       } else {
         if (cat === 'lab') {
@@ -1390,6 +1465,7 @@
         html += `<div class="sgrid">${SH.ITEMS.filter(i => i.cat === cat).map(it => cardOf(it, sideFor(it), it.income ? `<p class="sfor"><b>Earns:</b> +${it.income} coins per ticket</p>` : '')).join('')}</div>`;
       }
       body.innerHTML = html;
+      fillWearPrev(body);
     }
     m.addEventListener('click', e => {
       const c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; confirmId = null; SFX.blip(); render(); return; }
@@ -1441,19 +1517,26 @@
     };
     const finish = () => {
       const pass = score >= 4;
-      if (pass) { S.certs[c.id] = { at: Date.now(), score }; delete S.retake[c.id]; SFX.win(); } else SFX.bad();
-      save(true); hud();
+      let refund = 0;
+      if (pass) {
+        S.certs[c.id] = { at: Date.now(), score }; delete S.retake[c.id]; SFX.win();
+        if (c.id === 'aplus' && owns('quickassist') && !S.qaRefund) { S.qaRefund = true; refund = SH.byId('quickassist').price; S.coins += refund; S.earned = (S.earned || 0) + refund; }
+      } else SFX.bad();
+      save(true); hud(); applyGear();
       body.innerHTML = pass ? `<div class="certok"><div class="certcard"><i>${c.icon}</i><p class="kick">Certificate of achievement</p><h3>${esc(S.player.name)}</h3><p>has passed</p><h2>${esc(c.name)}</h2><p class="muted small">Mochi Co. practice exam · ${score} of 5 · ${esc(TK.today())}</p></div>
-          <p><b>New perk:</b> +10% coins and XP from now on (you have ${certCount()} cert${certCount() > 1 ? 's' : ''}: +${certCount() * 10}%).</p>
-          ${c.unlocks ? `<p><b>Unlocked:</b> ${esc(c.unlocks.text)}.${TK.SIDE.some(x => x.cert === c.id) ? ' Find side jobs in the menu (Esc) > Tickets.' : ''}</p>` : ''}
+          <p><b>You unlocked all of this</b> (you have ${certCount()} cert${certCount() > 1 ? 's' : ''}: +${certCount() * 10}% coins and XP):</p>${bundleHTML(c, true)}
+          ${refund ? `<p class="refund">${coinIcon}<span><b>+${refund} coins back:</b> A+ includes Quick Assist, so Byte Mart refunded the one you bought.</span></p>` : ''}
+          ${TK.SIDE.some(x => x.cert === c.id) ? `<p class="muted small">Coworkers with a job for you now have a <b>briefcase</b> over their head. Or start one from the menu (Esc) > Tickets.</p>` : ''}
           <p class="muted small">The real ${esc(c.name)} exam is longer and harder, with more topics. This was a taste! The wiki's IT careers page says which jobs ask for it.</p>
-          <div class="row end"><button class="pri" data-close autofocus>Hoo! ♡</button></div></div>`
+          <div class="row end">${c.bundle ? `<button data-wearnow="${c.bundle.wear[0]}">Wear the ${esc(c.bundle.wear[1].toLowerCase())}</button>` : ''}<button class="pri" data-close autofocus>Hoo! ♡</button></div></div>`
         : `<div class="certno"><h3>${score} of 5. ${score === 3 ? 'So close!' : score ? 'Not this time.' : 'Time to hit the books!'}</h3><p>You need 4 to pass. The voucher is used up (like a real exam), but a retake is <b>half price</b>: ${coinIcon}${certPrice(c)}.</p>
           <p class="muted small">Read the explanations again, and look things up in the IT Wiki. The real exams reward understanding, not memorizing.</p>
           <div class="row end"><button class="pri" data-close autofocus>OK</button></div></div>`;
-      if (pass) confetti(m);
+      if (pass) { confetti(m); fillWearPrev(body); }
     };
     m.addEventListener('click', e => {
+      const wn = e.target.closest('[data-wearnow]');
+      if (wn) { S.player.spec.acc = wn.dataset.wearnow; if (W.player) W.player.spec = S.player.spec; save(true); SFX.ok(); wn.textContent = 'Wearing it ✓'; wn.disabled = true; return; }
       const a = e.target.closest('[data-ea]');
       if (a && !body.querySelector('.ewhy:not([hidden])')) {
         const q = c.qs[pick[k]], j = +a.dataset.ea, ok = j === 0;
@@ -1513,13 +1596,16 @@
     magnifier: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M38 38l12 12" stroke="#b48a6a" stroke-width="7" stroke-linecap="round"/><path d="M38 38l12 12" stroke="#4a3352" stroke-width="2" stroke-linecap="round" opacity=".35"/><circle cx="28" cy="28" r="13" fill="#c9f1ff" stroke="#4a3352" stroke-width="3"/><path d="M21 26a8 8 0 0 1 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="26" cy="31" r="2.2" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="27" r="1.6" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="33" r="1.2" fill="#f2b07a"/></svg>',
     hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l5.6 12 13 1.4-9.8 8.8 2.8 12.8L32 40.4 20.4 47l2.8-12.8-9.8-8.8 13-1.4z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="27" cy="31" r="1.8" fill="#4a3352"/><circle cx="37" cy="31" r="1.8" fill="#4a3352"/><path d="M29 36q3 2.5 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
   };
+  const sideList = () => { const order = SH.CERTS.map(c => c.id); return TK.SIDE.slice().sort((a, b) => order.indexOf(a.cert) - order.indexOf(b.cert) || a.num - b.num); };
   function sideListHTML() {
-    return `<h3 class="chh">Side jobs <small>certifications from Byte Mart unlock them</small></h3><ul class="tlist">${TK.SIDE.map(t => {
+    const list = sideList(), nd = list.filter(t => sideDone(t.id)).length;
+    return `<h3 class="chh">Side jobs <small>${nd} of ${list.length} done \u00b7 certifications from Byte Mart unlock them</small></h3><ul class="tlist sidel">${list.map(t => {
       const c = SH.CERTS.find(x => x.id === t.cert), got = hasCert(t.cert), d = sideDone(t.id);
-      const st = !got ? `<span class="later">Needs ${esc(c ? c.name : t.cert)}</span>`
+      const st = !got ? `<span class="later">Needs ${esc(c ? c.short + ' (' + certPrice(c) + ' coins)' : t.cert)}</span><button data-shopcert="1">Byte Mart</button>`
         : d ? `<span class="st">${d.stars.map(s => `<i class="${s ? 'got' : ''}">\u2605</i>`).join('')}</span><button data-side="${t.id}">Replay</button>`
           : `<span class="now">New!</span><button class="pri" data-side="${t.id}">Start</button>`;
-      return `<li class="${d ? 'done' : ''}"><b>#${t.num}</b><span class="tt">${got ? esc(t.title) : '???'}</span>${st}</li>`;
+      const sub = `${esc(npcName(t.npc))}${t.kind === 'pc' ? ` \u00b7 at ${esc(t.machine)}` : ''} \u00b7 ${d ? 'replays pay a little' : `up to ${sidePotential(c || {}, got)} coins`}`;
+      return `<li class="${d ? 'done' : ''}${got ? '' : ' locked'}"><b>#${t.num}</b><i class="cbadge" style="--cc:${c ? c.color : '#999'}" title="${esc(c ? c.name : '')}">${esc(c ? c.short : '?')}</i><span class="tt">${esc(t.title)}<small>${sub}</small></span>${st}</li>`;
     }).join('')}</ul>`;
   }
   function openMenu(tab) {
@@ -1544,12 +1630,12 @@
           <div class="stickers certs">${SH.CERTS.map(c => `<figure class="${S.certs[c.id] ? 'got' : ''}">${c.icon}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}</div>
           <p class="muted">Coins earned so far: <b>${S.earned || 0}</b> · Pop quiz questions answered: <b>${(S.quiz && S.quiz.seen.length) || 0}</b></p>`;
       }
-      if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li><li><b>Kali Linux</b> (from chapter 10): the same keys, plus Ctrl+C stops a running command and Ctrl+L clears the screen.</li></ul>
+      if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li><li><b>Kali Linux</b> (from chapter 10, or with Linux+): the same keys, plus Ctrl+C stops a running command and Ctrl+L clears the screen.</li></ul>
         <h3>How a ticket works</h3><ol><li>Talk to a coworker with a <b>!</b> to get their ticket. Some tickets come in on the <b>phone</b> by your desk (it jiggles), and some are a walk around the office.</li><li>Read Kiwi's mini lesson.</li><li>Fix it at the right computer: yours (the pink one in the IT room) for the server, or the coworker's own PC (it sparkles). The IT Wiki opens beside the right app.</li><li>Click the little name chips on the sticky note to paste names, or <b>Paste in PowerShell</b> in the wiki, so you don't have to type everything.</li><li>Press <b>Check my work</b> to look at everything at once, then <b>Resolve ticket</b>. Answer any "what did you find?" questions. The note writes itself.</li><li>Earn stars for fixing it, checking your work, and not touching anything else.</li></ol>
         <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator, Incident Responder, Threat Hunter, Security Engineer and Digital Forensics Analyst. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
         <h3>Mochi Coins and Byte Mart</h3><p>Tickets pay coins: more for every star, a bonus for 3-star streaks, and sometimes a tip. Kiwi's pop quiz board in the office (look for the <b>?</b>) pays coins for right answers. Spend them at <b>Byte Mart</b>, the vending machine in the break room, or press the coin counter at the top: helpful gear, VM checkpoints, real certification exams (+10% coins and XP each), a homelab that earns coins on every ticket, and cute stuff.</p>
         <h3>Shift mode</h3><p>After a few tickets, press <b>Start a shift</b> in the Tickets tab for endless random tickets on a fresh server.</p>
-        <h3>Certifications unlock tools</h3><p>Each certification from Byte Mart unlocks something: <b>Network+</b> the Wi-Fi Analyzer, <b>Security+</b> the Vulnerability Scanner, <b>PenTest+</b> its web checks, <b>Linux+</b> a Wi-Fi adapter for Kali. Most come with <b>side jobs</b> in the Tickets tab, which pay well the first time.</p>
+        <h3>Certifications are big upgrades</h3><p>Every certification from Byte Mart comes with a bundle: a <b>tool</b> on the computers (A+ the Services console, Network+ the Wi-Fi Analyzer, Security+ the Vulnerability Scanner, SC-200 Advanced hunting, CySA+ Threat Intelligence, PenTest+ web checks, Linux+ the Kali VM right away), <b>side jobs</b> that pay well the first time, a <b>perk</b> (like double pop quiz coins or free VM checkpoints), a <b>wearable</b>, and +10% coins and XP. Byte Mart's Certifications tab lists everything each one gives. Coworkers with a side job for you show a <b>briefcase</b>.</p>
         <h3>Is this a real server?</h3><p>No: DC01 is a pretend Active Directory that runs in your browser, so it's free and needs nothing installed. It copies how the real ActiveDirectory PowerShell module and AD Users &amp; Computers behave, including their real error messages. When you want the real thing, Windows Server 2025 has a free 180-day evaluation you can run in Hyper-V.</p>
         <h3>Free forever</h3><p>No accounts, no paywall. Your progress is saved in this browser only.</p></div>`;
       if (i === 3) body.innerHTML = `<div class="settings"><label class="ck big"><input type="checkbox" id="set-sound" ${S.sound ? 'checked' : ''}><span>Sound effects</span></label>
@@ -1565,6 +1651,7 @@
       if (e.target.closest('[data-look]')) { m.close(); creator(true); return; }
       if (e.target.closest('[data-shopbtn]')) { m.close(); openShop(); return; }
       if (e.target.closest('[data-shift]')) { if (S.phase === 'active' && CON.open) return; m.close(); startShift(); return; }
+      if (e.target.closest('[data-shopcert]')) { m.close(); openShop('cert'); return; }
       const sj = e.target.closest('[data-side]'); if (sj) { if (S.phase === 'active' && CON.open) return; m.close(); startSide(sj.dataset.side); return; }
       const xp = e.target.closest('[data-xp]'); if (xp) { m.close(); if (xp.dataset.xp === 'out') exportDialog(); else importDialog(); return; }
       const r = e.target.closest('[data-replay]');
@@ -1677,7 +1764,7 @@
       <p class="lbl">Fur</p><div class="sw fur"></div>
       <p class="lbl">Outfit</p><div class="chips">${OUTFITS.map(([k, l]) => `<button data-of="${k}">${l}</button>`).join('')}</div>
       <p class="lbl">Top color</p><div class="sw shirt">${SHIRTS.map((c, i) => `<button data-sh="${i}" style="--c:${c}" aria-label="Top color ${i + 1}"></button>`).join('')}</div>
-      <p class="lbl">Extra</p><div class="chips">${EXTRAS.slice(0, -1).concat(old ? SH.ITEMS.filter(i => i.acc && owns(i.id)).map(i => [i.acc, ACC_NAMES[i.acc] || i.name]) : [], [EXTRAS[EXTRAS.length - 1]]).map(([k, l]) => `<button data-ac="${k}">${l}</button>`).join('')}</div>
+      <p class="lbl">Extra</p><div class="chips">${EXTRAS.slice(0, -1).concat(old ? SH.ITEMS.filter(i => i.acc && owns(i.id)).map(i => [i.acc, ACC_NAMES[i.acc] || i.name]).concat(certWears()) : [], [EXTRAS[EXTRAS.length - 1]]).map(([k, l]) => `<button data-ac="${k}">${l}</button>`).join('')}</div>
       <div class="accrow"><p class="lbl">Extra color</p><div class="sw acc">${EXTRA_C.map((c, i) => `<button data-acc="${i}" style="--c:${c}" aria-label="Extra color ${i + 1}"></button>`).join('')}</div></div></div></div>
       <div class="row end">${old ? '<button data-close>Cancel</button>' : ''}<button class="pri" data-go>${old ? 'Save my look \u2661' : 'Start my first day \u2661'}</button></div></div>`, 'wide');
     const nameIn = m.querySelector('#c-name'); if (old) nameIn.value = old.name;

@@ -1,7 +1,8 @@
 // settings.js: the Windows 11 Settings app on a coworker's PC (24H2, light theme).
 // Apps > Installed apps works fully (uninstall through SEC.uninstall); Apps > Startup toggles call SEC.setStartup.
 // onOpen(arg): 'apps' (Installed apps) | 'startup' (Apps > Startup) | 'home' | any nav page id below ('system', 'update', ...).
-// Looks are logged with SEC.pcRead: 'apps' when Installed apps is shown, 'startup' when Apps > Startup is shown.
+// Looks are logged with SEC.pcRead: 'apps' when Installed apps is shown, 'startup' when Apps > Startup is shown, 'printq' when a print queue is open.
+// Bluetooth & devices > Printers & scanners lists the PC's printers; Open print queue shows the jobs (SEC.jobCancel / jobPause).
 (function () {
   'use strict';
   window.APPS_EXTRA = window.APPS_EXTRA || {};
@@ -136,7 +137,7 @@
       ['multi', 'Multitasking', 'Snap windows, desktops, task switching'], ['dev', 'For developers', 'These settings are intended for development use only'], ['key', 'Activation', 'Activation state, subscriptions, product key'],
       ['wrench', 'Troubleshoot', 'Recommended troubleshooters, preferences, history'], ['recovery', 'Recovery', 'Reset, advanced startup, go back'], ['project', 'Projecting to this PC', 'Permissions, pairing PIN, discoverability'],
       ['remote', 'Remote Desktop', 'Remote Desktop users, connection permissions'], ['clip', 'Clipboard', 'Cut and copy history, sync, clear'], ['info', 'About', 'Device specifications, rename PC, Windows specifications', 'system/about']],
-    bt: [['device', 'Devices', 'Mouse, keyboard, pen, audio, displays and docks, other devices'], ['printer', 'Printers & scanners', 'Preferences, troubleshoot'], ['phone', 'Mobile devices', 'Instantly access your mobile devices from your PC'],
+    bt: [['device', 'Devices', 'Mouse, keyboard, pen, audio, displays and docks, other devices'], ['printer', 'Printers & scanners', 'Preferences, troubleshoot', 'bt/printers'], ['phone', 'Mobile devices', 'Instantly access your mobile devices from your PC'],
       ['camera', 'Cameras', 'Connected cameras, default image settings'], ['mouse', 'Mouse', 'Buttons, mouse pointer speed, scrolling'], ['pen', 'Pen & Windows Ink', 'Right-handed or left-handed, pen button shortcuts, handwriting'],
       ['autoplay', 'AutoPlay', 'Defaults for removable drives and memory cards'], ['usb', 'USB', 'Notifications, USB battery saver']],
     net: [['ethernet', 'Ethernet', 'Authentication, IP and DNS settings, metered network'], ['vpn', 'VPN', 'Add, connect, manage'], ['proxy', 'Proxy', 'Proxy server for Wi-Fi and Ethernet connections'],
@@ -162,7 +163,7 @@
     ['optional', 'Optional features', 'Extra functionality for your device', 'apps/optional'], ['web', 'Apps for websites', 'Websites that can open in an app instead of a browser', 'apps/websites'],
     ['video', 'Video playback', 'Video adjustments, HDR streaming, battery options', 'apps/video'], ['startup', 'Startup', 'Apps that start automatically when you sign in', 'apps/startup']];
   const SUBNAME = { 'apps/installed': 'Installed apps', 'apps/advanced': 'Advanced app settings', 'apps/defaults': 'Default apps', 'apps/maps': 'Offline maps', 'apps/optional': 'Optional features',
-    'apps/websites': 'Apps for websites', 'apps/video': 'Video playback', 'apps/startup': 'Startup', 'system/about': 'About' };
+    'apps/websites': 'Apps for websites', 'apps/video': 'Video playback', 'apps/startup': 'Startup', 'system/about': 'About', 'bt/printers': 'Printers & scanners', 'bt/printer': 'Printers & scanners' };
   const SORTS = [['name', 'Name (A to Z)'], ['namez', 'Name (Z to A)'], ['date', 'Install date'], ['sizeL', 'Size (Large to small)'], ['sizeS', 'Size (Small to large)']];
   const IMPACT = { High: 'High impact', Medium: 'Medium impact', Low: 'Low impact', None: 'No impact', 'Not measured': 'Not measured' };
   const parseSize = s => { const m = /([\d.]+)\s*(KB|MB|GB)/i.exec(s || ''); return m ? +m[1] * { KB: 1 / 1024, MB: 1, GB: 1024 }[m[2].toUpperCase()] : 0; };
@@ -171,7 +172,7 @@
   function mount(root, ctx) {
     const W = () => ctx.world();
     const getPc = () => { try { return (ctx.pc && ctx.pc()) || null; } catch (e) { return null; } };
-    const S = { page: 'home', hist: [], aq: '', sort: 'name', filter: 'All drives', view: 'list', ssort: 'name', busy: new Map(), navOpen: false, upd: { busy: false, last: Date.now() - 47 * 60000 }, first: true };
+    const S = { page: 'home', hist: [], aq: '', sort: 'name', filter: 'All drives', view: 'list', ssort: 'name', busy: new Map(), navOpen: false, upd: { busy: false, last: Date.now() - 47 * 60000 }, first: true, prn: null, pq: null, pqSel: null };
 
     root.innerHTML = `<div class="st">
       <aside class="st-side">
@@ -223,6 +224,7 @@
       const keep = !full && document.activeElement && pgEl.contains(document.activeElement) ? document.activeElement.className : null;
       const scroll = scEl.scrollTop;
       pgEl.innerHTML = pc ? page(pc) : `${h1(S.page)}<p class="st-p">Settings can't read this computer right now.</p>`;
+      if (S.pq) pqRender();
       if (!full) scEl.scrollTop = scroll;
       if (keep && /st-asearch/.test(keep)) { const i = pgEl.querySelector('.st-asearch input'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     }
@@ -234,6 +236,8 @@
       if (p === 'apps/installed') return pgInstalled(pc);
       if (p === 'apps/startup') return pgStartup(pc);
       if (p === 'system/about') return pgAbout(pc);
+      if (p === 'bt/printers') return pgPrinters(pc);
+      if (p === 'bt/printer') return pgPrinter(pc);
       if (p === 'update') return pgUpdate();
       if (p.startsWith('apps/')) return pgAppsSub(p);
       return pgSimple(pc, p);
@@ -286,6 +290,55 @@
         'apps/video': `<div class="st-cards">${card('video', 'Automatically process video to enhance it', 'Depends on your device hardware', null, toggle(true, 'data-cos="1"'))}${card('eye', 'Use HDR', '', null, '<span class="st-val">Not supported</span>')}</div>`,
       }[p] || '';
       return h1(p) + body;
+    }
+
+
+    // ----- Bluetooth & devices > Printers & scanners -----
+    const PRN_IMG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="3" width="16" height="9" rx="1" fill="#fff" stroke="#6b7280"/><rect x="3" y="11" width="26" height="12" rx="2.5" fill="#5b6b82"/><rect x="3" y="11" width="26" height="4" rx="2" fill="#7387a3"/><rect x="8" y="19" width="16" height="10" rx="1" fill="#fff" stroke="#6b7280"/><path d="M11 23h10M11 26h7" stroke="#9aa3b2"/><circle cx="25" cy="15.5" r="1.2" fill="#6ee7a8"/></svg>';
+    const spoolOk = pc => !!(window.SEC && SEC.spoolerOn && SEC.spoolerOn(pc));
+    const prnState = (pc, pr) => !spoolOk(pc) ? 'Offline' : pr.queue.some(j => j.stuck && j.status !== 'Deleting') ? 'Error' : pr.queue.length ? `${pr.queue.length} document${pr.queue.length > 1 ? 's' : ''} in queue` : 'Idle';
+    function pgPrinters(pc) {
+      const list = SEC.printersOf(pc);
+      return h1('bt/printers') + `<div class="st-cards st-mb">${card('printer', 'Add a printer or scanner', '', null, '<span class="st-btn">Add device</span>')}</div>
+        ${spoolOk(pc) ? `<div class="st-cards">${list.map(pr => `<button class="st-card st-click st-prn" data-prn="${esc(pr.id)}"><i class="st-pi">${PRN_IMG}</i><span class="st-ct"><b>${esc(pr.name)}</b><small>${esc(prnState(pc, pr))}${pr.def ? ' &middot; Default' : ''}</small></span><i class="st-chev">${I.chevR}</i></button>`).join('')}</div>`
+          : '<p class="st-p">We can\'t show your printers right now. The <b>Print Spooler</b> service isn\'t running. Start it in the Services app, then come back.</p>'}
+        <h2 class="st-h2">Printer preferences</h2><div class="st-cards">${card('printer', 'Let Windows manage my default printer', 'When this is on, Windows sets the default printer to the one you used most recently at your current location', null, toggle(false, 'data-cos="1"'))}${card('usb', 'Download drivers and device software over metered connections', 'Data charges may apply', null, toggle(false, 'data-cos="1"'))}</div>`;
+    }
+    function pgPrinter(pc) {
+      const pr = S.prn && SEC.printerBy(pc, S.prn);
+      if (!pr || !spoolOk(pc)) { S.page = 'bt/printers'; return pgPrinters(pc); }
+      const st = prnState(pc, pr);
+      return `<h1 class="st-h1 st-bc"><button class="st-bcp" data-go="bt">Bluetooth &amp; devices</button><i>${I.chevR}</i><button class="st-bcp" data-go="bt/printers">Printers &amp; scanners</button><i>${I.chevR}</i><span>${esc(pr.name)}</span></h1>
+        <div class="st-hero st-hero2"><div class="st-hpc"><i class="st-himg">${PRN_IMG}</i><div><b>${esc(pr.name)}</b><span>Printer status: ${esc(st)}</span></div></div><button class="st-btn" data-act="pqopen">Open print queue</button></div>
+        <h2 class="st-h2">Printer settings</h2><div class="st-cards">${card('printer', 'Set as default', '', null, `<span class="st-val">${pr.def ? 'Default' : ''}</span>`)}${card('advanced', 'Print test page', '', null, '<span class="st-btn">Print</span>')}${card('wrench', 'Run the troubleshooter', '', null, '<span class="st-btn">Run</span>')}
+          ${card('info', 'Printer properties', `Model: ${pr.model}, port ${pr.port}`)}${card('device', 'Location', pr.where || '')}</div>`;
+    }
+    // The print queue window (like the Windows 11 print queue app), drawn over Settings.
+    function pqRender() {
+      const old = root.querySelector('.st-pq'); if (old) old.remove();
+      const pc = getPc(); if (!S.pq || !pc) return;
+      const pr = SEC.printerBy(pc, S.pq); if (!pr) { S.pq = null; return; }
+      const on = spoolOk(pc), j = pr.queue.find(x => x.id === S.pqSel) || null;
+      const t = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      const box = document.createElement('div'); box.className = 'st-pq';
+      box.innerHTML = `<div class="st-pqw" role="dialog" aria-label="${esc(pr.name)} print queue"><div class="st-pqh"><i class="st-pi" style="width:24px;height:24px">${PRN_IMG}</i><b>${esc(pr.name)}</b><span class="st-dim">${esc(on ? prnState(pc, pr) : 'Offline')}</span><button class="st-ib" data-pq="close" aria-label="Close" title="Close">✕</button></div>
+        <div class="st-pqbar"><button class="st-btn" data-pq="pause"${j && on && !j.stuck && j.status !== 'Paused' && j.status !== 'Deleting' ? '' : ' disabled'}>Pause</button><button class="st-btn" data-pq="resume"${j && on && j.status === 'Paused' ? '' : ' disabled'}>Resume</button>
+          <button class="st-btn" data-pq="restart"${j && on && j.status !== 'Deleting' ? '' : ' disabled'}>Restart</button><button class="st-btn" data-pq="cancel"${j && j.status !== 'Deleting' ? '' : ' disabled'}>Cancel</button><button class="st-btn" data-pq="cancelall"${pr.queue.some(x => x.status !== 'Deleting') ? '' : ' disabled'}>Cancel all</button></div>
+        <div class="st-pqbody">${!on ? '<p class="st-pqempty">The Print Spooler service isn\'t running, so Windows can\'t show or print this queue.</p>' : pr.queue.length ? `<table class="st-pqt"><thead><tr><th>Document name</th><th>Status</th><th>Owner</th><th>Pages</th><th>Size</th><th>Submitted</th></tr></thead><tbody>${pr.queue.map(x => `<tr data-job="${esc(x.id)}" class="${x.id === S.pqSel ? 'on' : ''}"><td>${esc(x.doc)}</td><td class="${/Error|Deleting/.test(x.status) ? 'st-pqerr' : ''}">${esc(x.status || (x === pr.queue[0] ? 'Printing' : 'Waiting'))}</td><td>${esc(x.owner)}</td><td>${x.stuck ? `0 of ${x.pages}` : x.pages}</td><td>${esc(x.size)}</td><td>${t(x.t)}</td></tr>`).join('')}</tbody></table>` : '<p class="st-pqempty">There are no documents in the print queue.</p>'}</div>
+        <div class="st-pqfoot">${on ? `${pr.queue.length} document${pr.queue.length === 1 ? '' : 's'} in queue${pc.printed && pc.printed.length ? ` &middot; ${pc.printed.filter(x => x.printer === pr.name).length} printed today` : ''}` : 'Print Spooler: stopped'}</div></div>`;
+      root.appendChild(box);
+      box.addEventListener('click', e => {
+        const tr = e.target.closest('tr[data-job]'); if (tr) { S.pqSel = tr.dataset.job; SEC.pcRead(W(), ctx.machine, 'printq', 'gui'); pqRender(); return; }
+        const b = e.target.closest('[data-pq]'); if (!b || b.disabled) return;
+        const k = b.dataset.pq, w = W(), job = pr.queue.find(x => x.id === S.pqSel);
+        if (k === 'close') { S.pq = null; S.pqSel = null; pqRender(); render(); return; }
+        if (k === 'cancel' && job) SEC.jobCancel(w, ctx.machine, pr.id, job.id, 'gui');
+        if (k === 'cancelall') for (const x of pr.queue.slice()) SEC.jobCancel(w, ctx.machine, pr.id, x.id, 'gui');
+        if ((k === 'pause' || k === 'resume') && job) SEC.jobPause(w, ctx.machine, pr.id, job.id, k === 'pause', 'gui');
+        if (k === 'restart' && job && job.stuck) { if (ctx.toast) ctx.toast('The job restarted... and got stuck again with the same error.'); }
+        ctx.changed(); SEC.pcRead(w, ctx.machine, 'printq', 'gui'); pqRender();
+      });
+      box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); S.pq = null; pqRender(); } });
     }
 
     // ----- Apps > Installed apps -----
@@ -341,6 +394,7 @@
         if (t.startsWith('#')) return; // a page this practice PC doesn't have
         go(t); return;
       }
+      const pb = e.target.closest('[data-prn]'); if (pb) { S.prn = pb.dataset.prn; go('bt/printer'); return; }
       const m = e.target.closest('[data-more]'); if (m && !m.disabled) { moreMenu(m); return; }
       const dd = e.target.closest('[data-dd]'); if (dd) { ddMenu(dd); return; }
       const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view; render(); return; }
@@ -348,6 +402,7 @@
       if (st) { const pc = getPc(), s = pc && pc.startup.find(x => x.id === st.dataset.st); if (s) { SEC.setStartup(W(), ctx.machine, s.id, !s.enabled, 'gui'); ctx.changed(); render(); const n = pgEl.querySelector(`[data-st="${CSS.escape(s.id)}"]`); if (n) n.focus(); } return; }
       const cos = e.target.closest('[data-cos]'); if (cos) { const on = !cos.classList.contains('on'); cos.classList.toggle('on', on); cos.setAttribute('aria-checked', on); cos.previousElementSibling.textContent = on ? 'On' : 'Off'; return; }
       const a = e.target.closest('[data-act]');
+      if (a && a.dataset.act === 'pqopen' && S.prn) { S.pq = S.prn; S.pqSel = null; pqRender(); SEC.pcRead(W(), ctx.machine, 'printq', 'gui'); return; }
       if (a && a.dataset.act === 'checkupd' && !S.upd.busy) {
         S.upd.busy = true; render();
         setTimeout(() => { S.upd.busy = false; S.upd.last = Date.now(); if (S.page === 'update') render(); }, 2600);
@@ -380,7 +435,7 @@
         { l: 'Startup apps', go: 'apps/startup', k: 'startup apps start automatically sign in' }, { l: 'Default apps', go: 'apps/defaults', k: 'default apps browser' },
         { l: 'Optional features', go: 'apps/optional', k: 'optional features' }, { l: 'Advanced app settings', go: 'apps/advanced', k: 'advanced app settings app execution aliases' },
         { l: 'About your PC', go: 'system/about', k: 'about pc name rename specs processor ram system info' }, { l: 'Check for updates', go: 'update', k: 'check for updates windows update' },
-        { l: 'Windows Security', go: '#winsec', k: 'windows security defender antivirus virus' });
+        { l: 'Windows Security', go: '#winsec', k: 'windows security defender antivirus virus' }, { l: 'Printers & scanners', go: 'bt/printers', k: 'printers scanners print queue printer spooler devices' });
       for (const [p, rows] of Object.entries(ROWS)) for (const r of rows) if (!out.some(o => o.l === r[1])) out.push({ l: r[1], go: r[3] || p, k: r[1] + ' ' + r[2] });
       return out;
     }
@@ -479,10 +534,10 @@
     render(true);
     return {
       render() { render(); },
-      closeDialogs() { closeFly(); sugg.hidden = true; },
+      closeDialogs() { closeFly(); sugg.hidden = true; if (S.pq) { S.pq = null; pqRender(); } },
       onOpen(arg) {
         const a = lc(arg);
-        const map = { apps: 'apps/installed', 'installed apps': 'apps/installed', appsfeatures: 'apps/installed', 'appwiz.cpl': 'apps/installed', startup: 'apps/startup', startupapps: 'apps/startup', home: 'home', about: 'system/about', appsmain: 'apps' };
+        const map = { apps: 'apps/installed', 'installed apps': 'apps/installed', appsfeatures: 'apps/installed', 'appwiz.cpl': 'apps/installed', startup: 'apps/startup', startupapps: 'apps/startup', home: 'home', about: 'system/about', appsmain: 'apps', printers: 'bt/printers', 'printers & scanners': 'bt/printers' };
         const p = map[a] || (NAVNAME[a] ? a : null);
         if (p) { go(p); S.first = false; return; }
         if (S.first) { S.first = false; go('home', { hist: false }); return; }
@@ -496,7 +551,7 @@
     icon: APP_ICON,
     size: [0.7, 0.8],
     kind: 'System',
-    keywords: ['settings', 'apps', 'installed apps', 'uninstall', 'add or remove programs', 'appwiz.cpl', 'programs and features', 'ms-settings', 'startup apps', 'windows update'],
+    keywords: ['settings', 'apps', 'installed apps', 'uninstall', 'add or remove programs', 'appwiz.cpl', 'programs and features', 'ms-settings', 'startup apps', 'windows update', 'printers', 'print queue', 'printers & scanners'],
     desktop: false,
     hidden: false,
     mount,

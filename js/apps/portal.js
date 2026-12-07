@@ -147,6 +147,7 @@
       block: { site: 'def', nav: 'block', path: () => '/tenantAllowBlockList?viewid=' + (BLOCKTABS.find(t => t[0] === S.blockTab) || BLOCKTABS[0])[2], title: 'Tenant Allow/Block Lists' },
       mailboxes: { site: 'eac', nav: 'mailboxes', path: () => '/#/mailboxes', title: 'Mailboxes' },
       trace: { site: 'eac', nav: 'trace', path: () => '/#/messagetrace', title: 'Message trace' },
+      hunt: { site: 'def', nav: 'hunt', path: () => '/v2/advanced-hunting', title: 'Advanced hunting' }, // its own app: js/apps/hunt.js
     };
     const urlOf = (r, a) => { const R = ROUTES[r] || ROUTES.home; return `https://${R.site === 'eac' ? EAC_HOST : DEF_HOST}${R.path(a || '')}`; };
     const NAV = {
@@ -155,6 +156,7 @@
         { group: 'Investigation & response', items: [
           { id: 'ia', label: 'Incidents & alerts', icon: 'shieldAlert', kids: [{ label: 'Alerts', go: 'alerts' }] },
           { id: 'as', label: 'Actions & submissions', icon: 'tasks', kids: [{ label: 'Submissions', go: 'submissions' }] },
+          { id: 'hu', label: 'Hunting', icon: 'shieldScan', kids: [{ label: 'Advanced hunting', go: 'hunt' }] },
         ] },
         { group: 'Assets', items: [{ id: 'dv', label: 'Devices', icon: 'desktop', go: 'devices' }] },
         { group: 'Email & collaboration', items: [
@@ -812,6 +814,7 @@
     // NAVIGATION + DRAWING
     // ================================================================
     function go(r, a, o = {}) {
+      if (r === 'hunt') { if (ctx.open) ctx.open('hunt', 'query'); return; } // Advanced hunting opens in its own window
       if (!ROUTES[r]) r = 'home';
       a = a || '';
       if (!o.noHist && S.r && (S.r !== r || S.a !== a)) { S.back.push({ r: S.r, a: S.a }); if (S.back.length > 50) S.back.shift(); S.fwd = []; }

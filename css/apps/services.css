@@ -1,0 +1,110 @@
+/* services.css: the Services console (apps/services.js, .sv-) and the print queue in Settings (.st-pq). Every selector starts with .win11 */
+.win11 .sv { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; outline: none; background: #fff; color: #1b1b1f; font: 400 12px/18px 'Segoe UI', system-ui, sans-serif; }
+.win11 .sv [hidden] { display: none !important; }
+.win11 .sv svg { display: block; }
+.win11 .sv h2, .win11 .sv h3 { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: 0; color: inherit; }
+.win11 .sv-dim { color: #616169; }
+.win11 .sv-dim.small { font-size: 11px; }
+.win11 .sv .sv-menu { display: flex; gap: 2px; padding: 2px 6px; border-bottom: 1px solid #e6e6e6; background: #fff; }
+.win11 .sv .sv-menu button { background: none; border: 0; padding: 3px 8px; font: inherit; color: inherit; border-radius: 3px; min-height: 0; box-shadow: none; }
+.win11 .sv .sv-menu button:hover { background: #e5f1fb; }
+.win11 .sv .sv-tb { display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #e6e6e6; background: #f7f7f7; }
+.win11 .sv .sv-tb button { width: 26px; height: 24px; min-height: 0; padding: 4px; border: 1px solid transparent; background: none; border-radius: 3px; color: #3b4250; box-shadow: none; }
+.win11 .sv .sv-tb button:hover:not(:disabled) { background: #e5f1fb; border-color: #cce4f7; }
+.win11 .sv .sv-tb button:disabled { opacity: .35; }
+.win11 .sv .sv-tb button svg { width: 16px; height: 16px; }
+.win11 .sv-sep { width: 1px; height: 18px; background: #d6d6d6; margin: 0 4px; }
+.win11 .sv-body { flex: 1; display: flex; min-height: 0; }
+.win11 .sv-tree { width: 150px; flex: none; border-right: 1px solid #e6e6e6; padding: 4px; background: #fff; }
+.win11 .sv .sv-node { display: flex; align-items: center; gap: 5px; width: 100%; padding: 2px 4px; border: 1px solid transparent; background: none; font: inherit; color: inherit; text-align: left; min-height: 0; box-shadow: none; border-radius: 0; }
+.win11 .sv .sv-node.on { background: #cce8ff; border-color: #99d1ff; }
+.win11 .sv-node svg, .win11 .sv-ph svg, .win11 .sv-nm svg, .win11 .sv-dep svg { width: 16px; height: 16px; flex: none; }
+.win11 .sv-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.win11 .sv-ph { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: linear-gradient(#f1f5fb, #e3eaf5); border-bottom: 1px solid #d5dbe5; font-size: 13px; }
+.win11 .sv-split { flex: 1; display: flex; min-height: 0; }
+.win11 .sv-ext { width: 190px; flex: none; padding: 10px 12px; overflow: auto; border-right: 1px solid #eee; }
+.win11 .sv-split.std .sv-ext { display: none; }
+.win11 .sv-ext h3 { font-size: 15px; line-height: 20px; font-weight: 600; margin-bottom: 10px; }
+.win11 .sv-ext p { margin: 0 0 6px; }
+.win11 .sv-dh { margin-top: 12px !important; }
+.win11 .sv .sv-lk { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: #0066cc; text-decoration: underline; cursor: pointer; box-shadow: none; }
+.win11 .sv-tblwrap { flex: 1; overflow: auto; min-width: 0; }
+.win11 .sv-tbl { border-collapse: collapse; table-layout: fixed; min-width: 100%; width: 790px; }
+.win11 .sv-tbl th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; font-weight: 400; color: #4c607a; padding: 3px 6px; border-bottom: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; white-space: nowrap; cursor: default; }
+.win11 .sv-tbl th:hover { background: #d9ebf9; }
+.win11 .sv-ar { margin-left: 4px; color: #8a8f98; font-size: 9px; }
+.win11 .sv-tbl td { padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; }
+.win11 .sv-tbl tr:hover td { background: #e5f3ff; }
+.win11 .sv-tbl tr.on td { background: #cce8ff; }
+.win11 .sv-nm { display: flex; align-items: center; gap: 5px; }
+.win11 .sv-nm span { overflow: hidden; text-overflow: ellipsis; }
+.win11 .sv-ds { color: #333; }
+.win11 .sv-tabs { display: flex; gap: 0; padding: 0 6px; border-top: 1px solid #e6e6e6; background: #f7f7f7; }
+.win11 .sv .sv-tabs button { background: #ececec; border: 1px solid #d0d0d0; border-top: 0; padding: 1px 12px; margin-right: -1px; font: inherit; color: inherit; min-height: 0; border-radius: 0 0 3px 3px; box-shadow: none; }
+.win11 .sv .sv-tabs button.on { background: #fff; }
+/* dialogs */
+.win11 .sv-modal { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .08); display: grid; place-items: center; }
+.win11 .sv-modal.sv-clear { background: none; display: block; }
+.win11 .sv-dlg { position: relative; width: min(410px, 92%); background: #f0f0f0; border: 1px solid #8f8f8f; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); grid-area: 1 / 1; }
+.win11 .sv-dlg header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e0e0e0; }
+.win11 .sv .sv-xb { background: none; border: 0; min-height: 0; padding: 0 6px; font: inherit; color: #333; box-shadow: none; }
+.win11 .sv .sv-xb:hover { background: #e81123; color: #fff; }
+.win11 .sv-dlgb { padding: 12px 14px; }
+.win11 .sv-dlgb p { margin: 0 0 8px; }
+.win11 .sv-bar { height: 14px; border: 1px solid #bcbcbc; background: #e6e6e6; overflow: hidden; }
+.win11 .sv-bar i { display: block; height: 100%; width: 0; background: #06b025; animation: sv-fill 1.1s linear forwards; }
+@keyframes sv-fill { to { width: 100%; } }
+.win11 .sv-erow { display: flex; gap: 12px; }
+.win11 .sv-x { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #d83b01; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 14px; }
+.win11 .sv-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid #e0e0e0; background: #f0f0f0; }
+.win11 .sv .sv-btn { min-width: 74px; min-height: 0; padding: 3px 10px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 0; font: inherit; color: #000; box-shadow: none; }
+.win11 .sv .sv-btn:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+.win11 .sv .sv-btn:disabled { color: #a0a0a0; border-color: #cfcfcf; background: #ececec; }
+.win11 .sv .sv-btn.sv-pri { border-color: #0078d7; }
+.win11 .sv-props { width: min(440px, 94%); }
+.win11 .sv-ptabs { display: flex; gap: 0; padding: 8px 10px 0; }
+.win11 .sv .sv-ptabs button { background: #f0f0f0; border: 1px solid #c4c4c4; border-bottom: 0; padding: 2px 10px; margin-right: -1px; font: inherit; color: inherit; min-height: 0; border-radius: 0; box-shadow: none; }
+.win11 .sv .sv-ptabs button.on { background: #fff; position: relative; top: 1px; }
+.win11 .sv-pbody { margin: 0 10px; background: #fff; border: 1px solid #c4c4c4; min-height: 300px; }
+.win11 .sv-kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 8px; margin: 0 0 8px; align-items: start; }
+.win11 .sv-kv dt { color: #333; }
+.win11 .sv-kv dd { margin: 0; }
+.win11 .sv-kv input, .win11 .sv-kv textarea, .win11 .sv-row input { width: 100%; font: inherit; border: 1px solid #c4c4c4; background: #f7f7f7; color: #333; padding: 2px 4px; resize: none; }
+.win11 .sv-lbl { margin: 6px 0 2px !important; }
+.win11 .sv-path { background: #f0f0f0; border: 1px solid #ddd; padding: 2px 5px; font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
+.win11 .sv-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.win11 .sv-row > span { width: 92px; flex: none; }
+.win11 .sv-row select { flex: 1; font: inherit; padding: 2px 4px; border: 1px solid #adadad; background: #fff; }
+.win11 .sv-pbody hr { border: 0; border-top: 1px solid #e0e0e0; margin: 10px 0; }
+.win11 .sv-sbtns { display: flex; gap: 6px; margin: 6px 0 10px; }
+.win11 .sv-dep { list-style: none; padding: 0; margin: 4px 0; }
+.win11 .sv-dep li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.win11 .sv-cm { position: absolute; min-width: 160px; background: #f2f2f2; border: 1px solid #ccc; box-shadow: 2px 2px 6px rgba(0, 0, 0, .2); padding: 2px; }
+.win11 .sv .sv-cm button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 3px 22px; font: inherit; color: #000; min-height: 0; border-radius: 0; box-shadow: none; }
+.win11 .sv .sv-cm button:hover:not(:disabled) { background: #91c9f7; }
+.win11 .sv .sv-cm button:disabled { color: #9a9a9a; }
+.win11 .sv-cm hr { border: 0; border-top: 1px solid #d5d5d5; margin: 2px 4px; }
+/* lock splash */
+.win11 .sv-lock { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: #eef0f4; padding: 24px; }
+.win11 .sv-lockcard { max-width: 420px; padding: 28px 30px; background: #fff; border: 1px solid #e1e3e8; border-radius: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .06); font-size: 13px; line-height: 19px; }
+.win11 .sv-lockcard svg { width: 64px; height: 64px; margin: 0 auto 12px; filter: grayscale(.6); opacity: .75; }
+.win11 .sv-lockcard h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin-bottom: 8px; }
+.win11 .sv-lockcard p { margin: 6px 0; }
+
+/* Settings > Printers & scanners and the print queue window */
+.win11 .st-prn { display: flex; align-items: center; gap: 12px; }
+.win11 .st-prn .st-pi { width: 32px; height: 32px; flex: none; }
+.win11 .st-pq { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(0, 0, 0, .12); }
+.win11 .st-pqw { width: min(720px, 96%); max-height: 88%; display: flex; flex-direction: column; background: #f9f9f9; border: 1px solid #c8c8c8; border-radius: 8px; box-shadow: 0 12px 36px rgba(0, 0, 0, .25); overflow: hidden; }
+.win11 .st-pqh { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #e5e5e5; }
+.win11 .st-pqh b { flex: 1; font-size: 14px; }
+.win11 .st-pqbar { display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid #eee; background: #fff; flex-wrap: wrap; }
+.win11 .st-pqt { width: 100%; border-collapse: collapse; font-size: 12px; }
+.win11 .st-pqt th { text-align: left; font-weight: 600; color: #555; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; background: #fafafa; position: sticky; top: 0; }
+.win11 .st-pqt td { padding: 6px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+.win11 .st-pqt tr.on td { background: #e5f1fb; }
+.win11 .st-pqt tr { cursor: default; }
+.win11 .st-pqbody { overflow: auto; flex: 1; min-height: 160px; background: #fff; }
+.win11 .st-pqerr { color: #c42b1c; font-weight: 600; }
+.win11 .st-pqempty { padding: 26px; text-align: center; color: #616161; }
+.win11 .st-pqfoot { padding: 8px 14px; font-size: 12px; color: #555; border-top: 1px solid #eee; }

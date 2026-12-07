@@ -152,7 +152,7 @@
         { q: 'What does an EDR tool do?', opts: ['Records and responds to suspicious activity on endpoints', 'Blocks spam email only', 'Hands out IP addresses', 'Backs up databases'], why: 'Endpoint Detection and Response watches processes, files and connections on PCs and servers, and can isolate them.' },
       ] },
     { id: 'linuxplus', name: 'CompTIA Linux+', short: 'L+', price: 600, color: '#2f9e6e', icon: badge('#2f9e6e', 'L+'), job: 'Linux admin, threat hunter, security engineer',
-      unlocks: { text: 'a USB Wi-Fi adapter for the Kali VM (nmcli and iw). Kali itself turns on in chapter 10' },
+      unlocks: { apps: ['kali'], text: 'the Kali Linux VM right away (no waiting for chapter 10), a USB Wi-Fi adapter for it, the Linux admin commands (df, du, crontab, systemctl, journalctl, sshd, kill...), and 2 Linux side jobs' },
       about: 'Linux from the command line: files and permissions, users, processes, networking, and keeping Linux systems secure.',
       qs: [
         { q: 'Which command shows hidden files (names starting with a dot) too?', opts: ['ls -a', 'ls -h', 'cat -a', 'pwd -a'], why: 'ls -a lists all files. Linux hides any name that starts with a dot, like .bashrc.' },
@@ -181,6 +181,25 @@
       { q: 'The client says "test our website, but not the payment system." The payment system is...', opts: ['Out of scope: don\'t touch it', 'In scope, because it\'s part of the website', 'Fine to test quickly', 'Fine to test at night'], why: 'Out of scope means out of scope, however tempting. Ask for written permission if you think it should be tested.' },
     ] };
   CERTS.splice(CERTS.findIndex(c => c.id === 'cysa') + 1, 0, PENTEST);
+
+  // Everything a certification gives you (game.js applies the perks; side jobs come from TICKETS.SIDE by cert).
+  // tool: what unlocks on the computers. perk: how the game gets better. wear: a wearable only certified people get.
+  const BUNDLE = {
+    aplus: { tool: 'The Services console on DC01 and every coworker PC, plus working print queues', perk: 'Quick Assist is included (already bought it? You get your 300 coins back). Coworkers tip you more often.', wear: ['goggles', 'Repair goggles'] },
+    netplus: { tool: 'The Wi-Fi Analyzer on DC01', perk: 'Your homelab earns 50% more on every ticket.', wear: ['antenna', 'Wi-Fi antenna headband'] },
+    secplus: { tool: 'The Vulnerability Scanner on DC01', perk: 'Kiwi\'s pop quiz pays double.', wear: ['guardcap', 'Security cap'] },
+    sc200: { tool: 'Advanced hunting with KQL in Mochi Security Center', perk: 'Shift tickets pay 50% more.', wear: ['visor', 'SOC visor'] },
+    cysa: { tool: 'Threat Intelligence lookups and custom indicators, plus the Vulnerability Scanner', perk: '+10 coins for every finding you answer right, on every ticket.', wear: ['detective', 'Threat hunter hat'] },
+    pentest: { tool: 'Web app checks in the Vulnerability Scanner (and the scanner itself)', perk: 'VM checkpoints are free: save as many as you like.', wear: ['ninja', 'Red team headband'] },
+    linuxplus: { tool: 'The Kali Linux VM right away, with a USB Wi-Fi adapter and Linux admin commands (df, crontab, systemctl, journalctl...)', perk: 'Kali Linux tickets pay 25% more.', wear: ['penguin', 'Penguin beanie'] },
+  };
+  for (const c of CERTS) {
+    c.bundle = BUNDLE[c.id] || null;
+    if (!c.unlocks && c.bundle) c.unlocks = { text: c.bundle.tool };
+  }
+  CERTS.find(c => c.id === 'aplus').unlocks = { apps: ['services'], text: 'the Services console and print queues on every PC, Quick Assist, and 2 desk-side side jobs' };
+  CERTS.find(c => c.id === 'sc200').unlocks = { apps: ['hunt'], text: 'Advanced hunting (KQL) in Mochi Security Center, and 2 threat hunting side jobs' };
+  CERTS.find(c => c.id === 'cysa').unlocks = { apps: ['intel', 'vuln'], text: 'Threat Intelligence, custom indicators, the Vulnerability Scanner, and 2 incident response side jobs' };
 
   // Kiwi's pop quiz (the whiteboard in the open office). One question after each ticket.
   const TRIVIA = [

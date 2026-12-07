@@ -266,6 +266,56 @@
       for (const dx of [-4, -1, 2]) b.rect(hx + dx, hy - 10, 2, 2, c);
       b.set(hx - 1, hy - 7, '#ff5f8f'); b.set(hx + 2, hy - 7, '#8fc9ff'); b.set(hx - 3, hy - 7, '#86dcb8');
     }
+    // Certification wearables (one per cert from Byte Mart)
+    if (a === 'goggles') { // A+: repair goggles pushed up on the forehead
+      const band = '#5b4f6e', rim = '#f2a33a', glass = '#c9f1ff';
+      b.rect(hx - 7, hy - 4.6, 14, 1.2, band);
+      if (up) { /* just the strap from behind */ }
+      else if (side) { b.ell(hx + 3, hy - 5, 2.2, 2, rim); b.ell(hx + 3, hy - 5, 1.2, 1.1, glass); }
+      else for (const dx of [-2.8, 2.8]) { b.ell(hx + dx, hy - 5.2, 2.3, 2, rim); b.ell(hx + dx, hy - 5.2, 1.3, 1.1, glass); b.set(hx + dx - 0.6, hy - 5.8, '#ffffff'); }
+    }
+    if (a === 'antenna') { // Network+: a headband with a little Wi-Fi antenna
+      const band = '#2f7fd8';
+      if (side) for (let y = Math.floor(hy - 6); y <= hy - 2; y++) b.set(hx + 1, y, band);
+      else for (let x = Math.floor(hx - 6); x <= hx + 6; x++) { const t = (x + 0.5 - hx) / 7.2; b.set(x, hy - 6.3 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.4, band); }
+      const ax = hx + (side ? 1 : 3);
+      b.rect(ax, hy - 12, 1, 6, '#5b4f6e'); b.ell(ax + 0.5, hy - 12.6, 1.4, 1.3, '#ff5f8f');
+      if (!up) { b.set(ax + 2.5, hy - 13.5, '#8fc9ff'); b.set(ax + 3, hy - 12.5, '#8fc9ff'); b.set(ax + 2.5, hy - 11.5, '#8fc9ff'); }
+    }
+    if (a === 'guardcap') { // Security+: a pink security cap with a gold shield
+      const c = '#d9457f', cD = shade(c, -0.2);
+      b.ell(hx + (side ? 0.5 : 0), hy - 4.6, 7, 3.4, c);
+      if (side) b.rect(hx + 3, hy - 2.8, 6, 1.4, cD); else if (!up) b.rect(hx - 6, hy - 2.6, 12, 1.4, cD); else b.rect(hx - 6, hy - 2.6, 12, 1, cD);
+      if (!up) { const sx = hx + (side ? 2 : 0); b.rect(sx - 1, hy - 6.5, 2, 2, '#ffd77a'); b.set(sx - 0.5, hy - 4.5, '#ffd77a'); }
+    }
+    if (a === 'visor') { // SC-200: a SOC analyst's blue visor with a data line
+      const v = '#0f6cbd', hi = '#9fe3ff';
+      if (up) b.rect(hx - 6, hy - 1, 12, 1, v);
+      else if (side) { b.rect(3, hy - 1.5, 6, 3, v); b.rect(4, hy - 0.5, 3, 1, hi); b.rect(9, hy - 1, 3, 1, v); }
+      else { b.rect(3.5, hy - 1.5, 13, 3, v); b.rect(5, hy - 0.5, 4, 1, hi); b.rect(11, hy - 0.5, 2, 1, hi); b.set(14, hy - 0.5, '#86f0c2'); }
+    }
+    if (a === 'detective') { // CySA+: a detective hat (threat hunting!)
+      const c = '#9a7655', cD = '#6e5038', band = '#4a3352';
+      b.ell(hx, hy - 3.6, 8.6, 1.8, cD);
+      b.ell(hx + (side ? 0.5 : 0), hy - 6.2, 6, 3.4, c);
+      b.rect(hx - 6, hy - 4.6, 12, 1.2, band);
+      if (!up) for (const [dx, dy] of [[-3, -7], [0, -8], [3, -7]]) b.set(hx + dx, hy + dy, shade(c, 0.18));
+    }
+    if (a === 'ninja') { // PenTest+: the red team headband, with tails
+      const r = '#e0663a', rD = shade(r, -0.2);
+      b.rect(hx - 7, hy - 4.4, 14, 2, r); b.rect(hx - 7, hy - 3, 14, 0.8, rD);
+      if (up) { b.rect(hx - 1, hy - 4.4, 2, 2, rD); b.rect(hx - 2, hy - 2.4, 1, 4, r); b.rect(hx + 1, hy - 2.4, 1, 3.4, r); }
+      else if (side) { b.rect(hx - 8.5, hy - 4, 2, 1, r); b.rect(hx - 10, hy - 3.4, 2, 1, r); b.rect(hx - 9.5, hy - 2.2, 2, 1, rD); }
+      else { b.rect(hx - 1.5, hy - 4, 3, 1, '#ffffff'); }
+    }
+    if (a === 'penguin') { // Linux+: a penguin beanie (hello, Tux-ish friend)
+      const k = '#2b2b38', wt = '#ffffff';
+      b.ell(hx + (side ? 0.5 : 0), hy - 4.4, side ? 6.8 : 7, 3.7, k);
+      b.rect(hx - 7, hy - 2.6, 14, 1.6, '#3d3d4e');
+      if (up) { /* back of the hat */ }
+      else if (side) { b.ell(hx + 3.2, hy - 4.6, 2.4, 2, wt); b.set(hx + 3.8, hy - 5.2, k); b.rect(hx + 5.4, hy - 4.4, 1.6, 1, '#f2a33a'); }
+      else { b.ell(hx, hy - 4.6, 3.6, 2.4, wt); b.set(hx - 1.4, hy - 5.4, k); b.set(hx + 1, hy - 5.4, k); b.rect(hx - 0.6, hy - 4.2, 1.6, 1, '#f2a33a'); }
+    }
     if (a === 'shades' && !up) {
       const d = '#3d3450', hi = '#9b86b5';
       if (side) { b.rect(3, hy - 1, 5, 3, d); b.set(4, hy - 1, hi); b.rect(8, hy - 1, 4, 1, d); }

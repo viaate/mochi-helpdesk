@@ -427,6 +427,139 @@
     '                    Get-ADDefaultDomainPasswordPolicy  Set-ADDefaultDomainPasswordPolicy  gpupdate',
     '  Files             ls D:\\Shares\\Recipes  Remove-Item  Group-Object', '');
 
+  // ---------------- services (CompTIA A+ territory) ----------------
+  // Get-Service and friends, like Windows PowerShell 5.1: -ComputerName works on Get-Service and Set-Service;
+  // for the others, pipe a service in: Get-Service -ComputerName PC -Name Spooler | Restart-Service
+  const pcName = (ctx, n) => {
+    const w = W(ctx), want = n === undefined || n === null || n === '' || n === '.' || /^localhost$/i.test(str(n)) ? 'DC01' : str(n).toUpperCase();
+    if (!w.pcs[want]) throw new PSError(`Cannot open Service Control Manager on computer '${str(n)}'. This operation might require other privileges.`, 'InvalidOperation', `Computers here: ${Object.keys(w.pcs).join(', ')}`);
+    return want;
+  };
+  function svcObj(pc, s) {
+    const v = { Status: s.status, Name: s.id, DisplayName: s.name, StartType: s.start === 'Automatic (Delayed Start)' ? 'Automatic' : s.start, MachineName: pc === 'DC01' ? '.' : pc };
+    hide(v, '__svc', [pc, s.id]); hide(v, '__type', 'ServiceController'); hide(v, '__table', ['Status', 'Name', 'DisplayName']);
+    return v;
+  }
+  function svcTargets(ctx, a, verb) {
+    const w = W(ctx);
+    if (isObj(a.InputObject) && a.InputObject.__svc) { const [pc, id] = a.InputObject.__svc; return [[pc, SEC.svcBy(w.pcs[pc], id)]]; }
+    const names = list(a.Name !== undefined ? a.Name : a.InputObject).map(str).filter(Boolean);
+    if (!names.length) throw new PSError(`Say which service: ${verb} -Name <name>`, 'InvalidArgument', `For another computer: Get-Service -ComputerName OFFICE-PC-02 -Name Spooler | ${verb}`);
+    const pc = pcName(ctx, a.ComputerName), all = SEC.svcsOf(w.pcs[pc]), out = [];
+    for (const n of names) {
+      const re = wild(n), hit = all.filter(s => re.test(s.id) || re.test(s.name));
+      if (!hit.length) throw new PSError(`Cannot find any service with service name '${n}'.`, 'ObjectNotFound', 'Get-Service lists them all. Use the short Name (like Spooler), or wildcards: Get-Service *print*');
+      hit.forEach(s => out.push([pc, s]));
+    }
+    return out;
+  }
+  const SVC_P = { Name: P('list', 0), InputObject: P('any'), PassThru: P('switch'), Force: P('switch') };
+  def('Get-Service', { aliases: ['gsv'], params: { Name: P('list', 0), DisplayName: P('list'), ComputerName: P('string') },
+    syn: 'Get-Service [[-Name] <name with *>] [-DisplayName <name>] [-ComputerName <computer>]',
+    desc: 'Lists Windows services: background programs like the Print Spooler and Windows Update. Status says if it is running; StartType says what happens at startup.',
+    ex: ['Get-Service Spooler', "Get-Service -ComputerName BAKERY-PC-01 -Name Spooler | Format-List *", "Get-Service | Where-Object Status -eq 'Stopped'", 'Get-Service -DisplayName *update*'],
+    run: (ctx, a) => {
+      const w = W(ctx), pc = pcName(ctx, a.ComputerName);
+      let ss = SEC.svcsOf(w.pcs[pc]);
+      SEC.pcRead(w, pc, 'svcs', 'ps');
+      if (a.Name !== undefined) { const res = list(a.Name).map(str).map(wild); const got = ss.filter(s => res.some(r => r.test(s.id))); if (!got.length && !list(a.Name).some(n => /[*?]/.test(str(n)))) throw new PSError(`Cannot find any service with service name '${list(a.Name).map(str).join(', ')}'.`, 'ObjectNotFound', 'Get-Service *print* finds names with "print" in them.'); ss = got; }
+      if (a.DisplayName !== undefined) { const res = list(a.DisplayName).map(str).map(wild); ss = ss.filter(s => res.some(r => r.test(s.name))); }
+      return ss.map(s => svcObj(pc, s));
+    } });
+  const why = r => r.code === 1058 ? 'The service is Disabled. Set-Service <name> -StartupType Manual (or Automatic) first.' : r.code === 5 ? 'Windows protects this service. Access is denied, on purpose.' : r.msg;
+  function svcVerb(verb, fnName, past) {
+    def(verb, { params: SVC_P, pipe: 'InputObject',
+      syn: `${verb} [-Name] <name>\nGet-Service -ComputerName <computer> -Name <name> | ${verb}`,
+      desc: `${past} a Windows service. For another computer, pipe it in from Get-Service -ComputerName.`,
+      ex: [`${verb} Spooler`, `Get-Service -ComputerName BAKERY-PC-01 -Name Spooler | ${verb}`],
+      run: (ctx, a) => {
+        const w = W(ctx), out = [];
+        for (const [pc, s] of svcTargets(ctx, a, verb)) {
+          const r = SEC[fnName](w, pc, s.id, 'ps');
+          if (r.err) throw new PSError(`Service '${s.name} (${s.id})' cannot be ${verb === 'Stop-Service' ? 'stopped' : 'started'} due to the following error: Cannot ${verb === 'Stop-Service' ? 'open' : 'start'} ${s.id} service on computer '${pc === 'DC01' ? '.' : pc}'.`, 'InvalidOperation', why(r));
+          if (a.PassThru) out.push(svcObj(pc, SEC.svcBy(w.pcs[pc], s.id)));
+        }
+        return out;
+      } });
+  }
+  svcVerb('Start-Service', 'svcStart', 'Starts');
+  svcVerb('Stop-Service', 'svcStop', 'Stops');
+  svcVerb('Restart-Service', 'svcRestart', 'Stops and starts');
+  def('Set-Service', { params: Object.assign({ ComputerName: P('string'), StartupType: P('string'), Status: P('string') }, SVC_P), pipe: 'InputObject',
+    syn: 'Set-Service [-Name] <name> [-ComputerName <computer>] -StartupType Automatic|Manual|Disabled [-Status Running|Stopped]',
+    desc: 'Changes a service: its startup type, and (with -Status) starts or stops it.',
+    ex: ['Set-Service -ComputerName OFFICE-PC-02 -Name wuauserv -StartupType Manual', 'Set-Service Spooler -StartupType Automatic -Status Running'],
+    run: (ctx, a) => {
+      const w = W(ctx), out = [];
+      let st = null;
+      if (a.StartupType !== undefined) { st = ['Automatic', 'Manual', 'Disabled'].find(x => lc(x) === lc(a.StartupType)) || (/^automaticdelayedstart$/i.test(str(a.StartupType)) ? 'Automatic (Delayed Start)' : null); if (!st) throw new PSError(`Cannot bind parameter 'StartupType'. Cannot convert value "${str(a.StartupType)}" to type "System.ServiceProcess.ServiceStartMode".`, 'InvalidArgument', 'Use Automatic, Manual or Disabled.'); }
+      if (a.Status !== undefined && !/^(running|stopped)$/i.test(str(a.Status))) throw new PSError(`Cannot bind parameter 'Status'.`, 'InvalidArgument', 'Use Running or Stopped.');
+      if (!st && a.Status === undefined) throw new PSError('Say what to change: -StartupType Automatic|Manual|Disabled, or -Status Running|Stopped.', 'InvalidArgument');
+      for (const [pc, s] of svcTargets(ctx, a, 'Set-Service')) {
+        if (st) SEC.svcSetStart(w, pc, s.id, st, 'ps');
+        if (a.Status !== undefined) {
+          const r = /^running$/i.test(str(a.Status)) ? SEC.svcStart(w, pc, s.id, 'ps') : SEC.svcStop(w, pc, s.id, 'ps');
+          if (r.err) throw new PSError(`Service '${s.name} (${s.id})' cannot be configured due to the following error: ${r.msg}`, 'InvalidOperation', why(r));
+        }
+        if (a.PassThru) out.push(svcObj(pc, SEC.svcBy(w.pcs[pc], s.id)));
+      }
+      return out;
+    } });
+  // Printers and print queues (the PrintManagement module)
+  const spoolCheck = (w, pc) => { if (!SEC.spoolerOn(w.pcs[pc])) throw new PSError('The spooler service is not reachable. Ensure the spooler service is running.', 'ObjectNotFound', `Start-Service needs it running: Get-Service -ComputerName ${pc} -Name Spooler | Start-Service`); };
+  const printerOf = (w, pc, n) => {
+    const all = SEC.printersOf(w.pcs[pc]), re = wild(str(n)), pr = all.find(p => re.test(p.name));
+    if (!pr) throw new PSError(`The specified printer was not found.`, 'ObjectNotFound', `Printers on ${pc}: ${all.map(p => p.name).join(', ')}`);
+    return pr;
+  };
+  const jobNum = j => Number(String(j.id).replace(/\D/g, '')) || 0;
+  function jobObj(pc, pr, j) {
+    const v = { Id: jobNum(j), ComputerName: pc, PrinterName: pr.name, DocumentName: j.doc, SubmittedTime: new Date(j.t), JobStatus: j.status || 'Normal', TotalPages: j.pages, Size: j.size, UserName: j.owner };
+    hide(v, '__job', [pc, pr.id, j.id]); hide(v, '__type', 'CimInstance#PrintJob'); hide(v, '__table', ['Id', 'ComputerName', 'PrinterName', 'DocumentName', 'SubmittedTime', 'JobStatus']);
+    return v;
+  }
+  def('Get-Printer', { params: { Name: P('list', 0), ComputerName: P('string') }, syn: 'Get-Printer [[-Name] <name>] [-ComputerName <computer>]', desc: 'Lists the printers a computer knows.',
+    ex: ['Get-Printer -ComputerName BAKERY-PC-01'],
+    run: (ctx, a) => {
+      const w = W(ctx), pc = pcName(ctx, a.ComputerName);
+      spoolCheck(w, pc); SEC.pcRead(w, pc, 'printers', 'ps');
+      let ps = SEC.printersOf(w.pcs[pc]);
+      if (a.Name !== undefined) { const res = list(a.Name).map(str).map(wild); ps = ps.filter(p => res.some(r => r.test(p.name))); }
+      return ps.map(p => { const v = { Name: p.name, ComputerName: pc, Type: 'Local', DriverName: p.model, PortName: p.port, Shared: false, Published: false, JobCount: p.queue.length }; hide(v, '__table', ['Name', 'ComputerName', 'Type', 'DriverName', 'PortName', 'Shared', 'Published']); return v; });
+    } });
+  def('Get-PrintJob', { params: { PrinterName: P('string', 0), ComputerName: P('string'), ID: P('int') },
+    syn: 'Get-PrintJob [-PrinterName] <printer> [-ComputerName <computer>] [-ID <n>]', desc: 'Lists the jobs waiting in a printer\'s queue.',
+    ex: ["Get-PrintJob -ComputerName BAKERY-PC-01 -PrinterName 'Kitchen Order Printer'"],
+    run: async (ctx, a) => {
+      const w = W(ctx), pc = pcName(ctx, a.ComputerName);
+      if (a.PrinterName === undefined) a.PrinterName = await ctx.askParam('Get-PrintJob', 'PrinterName');
+      spoolCheck(w, pc);
+      const pr = printerOf(w, pc, a.PrinterName);
+      SEC.pcRead(w, pc, 'printq', 'ps');
+      return pr.queue.filter(j => a.ID === undefined || jobNum(j) === +a.ID).map(j => jobObj(pc, pr, j));
+    } });
+  def('Remove-PrintJob', { params: { PrinterName: P('string'), ComputerName: P('string'), ID: P('int'), InputObject: P('any') }, pipe: 'InputObject',
+    syn: "Remove-PrintJob -ComputerName <computer> -PrinterName <printer> -ID <n>\nGet-PrintJob ... -ID <n> | Remove-PrintJob",
+    desc: 'Cancels one print job. A stuck job may sit at "Deleting" until the Print Spooler restarts.',
+    ex: ["Remove-PrintJob -ComputerName BAKERY-PC-01 -PrinterName 'Kitchen Order Printer' -ID 1"],
+    run: (ctx, a) => {
+      const w = W(ctx);
+      let pc, prId, jobId;
+      if (isObj(a.InputObject) && a.InputObject.__job) [pc, prId, jobId] = a.InputObject.__job;
+      else {
+        pc = pcName(ctx, a.ComputerName);
+        if (a.PrinterName === undefined || a.ID === undefined) throw new PSError('Say which job: -PrinterName <printer> -ID <n>.', 'InvalidArgument', 'Get-PrintJob lists the IDs.');
+        spoolCheck(w, pc);
+        const pr = printerOf(w, pc, a.PrinterName), j = pr.queue.find(x => jobNum(x) === +a.ID);
+        if (!j) throw new PSError(`The specified print job was not found.`, 'ObjectNotFound', 'Get-PrintJob lists the IDs.');
+        prId = pr.id; jobId = j.id;
+      }
+      SEC.jobCancel(w, pc, prId, jobId, 'ps');
+      return [];
+    } });
+  L.HELP_INDEX.splice(L.HELP_INDEX.findIndex(x => /^  Files/.test(x)) + 1, 0, '  Services          Get-Service  Start-Service  Stop-Service  Restart-Service  Set-Service',
+    '  Printing          Get-Printer  Get-PrintJob  Remove-PrintJob');
+
   // Group-Object: handy for counting events by something
   def('Group-Object', { aliases: ['group'], params: { Property: P('list', 0), NoElement: P('switch') }, all: true, syn: 'Group-Object [-Property] <name>', desc: 'Groups items that share a value and counts them.',
     ex: ["Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} | Group-Object Id", 'Get-ADUser -Filter * -Properties Department | Group-Object Department'],

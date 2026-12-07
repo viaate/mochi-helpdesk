@@ -51,7 +51,7 @@
         <aside class="kl-cheat" hidden></aside>
       </div>
       <div class="kl-lock" hidden><div class="kl-lockcard"><i>${ICON}</i><h2>kali-linux</h2><p class="kl-lk1">The virtual machine is turned off.</p>
-        <p>Kiwi is still setting this one up. It switches on in <b>Chapter 10</b>, when you become a <b>Threat Hunter</b>.</p><p class="kl-lk2">Kali Linux is what security teams use to check networks, files and traffic.</p></div></div>
+        <p>Kiwi is still setting this one up. It switches on in <b>Chapter 10</b>, when you become a <b>Threat Hunter</b>. Or earn <b>CompTIA Linux+</b> at Byte Mart, the vending machine in the break room, and Kiwi turns it on for you.</p><p class="kl-lk2">Kali Linux is what security teams use to check networks, files and traffic.</p></div></div>
     </div>`;
     const $ = s => el.querySelector(s);
     const root = $('.kl'), term = $('.kl-term'), scroll = $('.kl-scroll'), out = $('.kl-out'), inp = $('.kl-in'), p1 = $('.kl-p1'), p2 = $('.kl-p2p'), line = $('.kl-line');

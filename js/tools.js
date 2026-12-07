@@ -248,7 +248,9 @@
   function readFinding(w, key, by) { SEC.read(w, 'vuln:finding:' + key, by || 'vuln'); }
 
   function seed(w) { wifiSeed(w); vulnSeed(w); w.tools = 1; return w; }
-  function ensure(w) { if (w && !w.tools) seed(w); if (w && !w.wifi) wifiSeed(w); if (w && !w.vuln) vulnSeed(w); return w; }
+  // Other tool models (js/intel.js, js/hunt.js...) hook in here, so every world gets them.
+  const HOOKS = [];
+  function ensure(w) { if (w && !w.tools) seed(w); if (w && !w.wifi) wifiSeed(w); if (w && !w.vuln) vulnSeed(w); if (w) for (const f of HOOKS) f(w); return w; }
 
   // Side-job setups (tickets.js calls these).
   const SC = {
@@ -257,7 +259,7 @@
   };
 
   window.TOOLS = {
-    seed, ensure, SC,
+    seed, ensure, SC, onEnsure: f => HOOKS.push(f),
     // wi-fi
     CH24, CH5, SSIDS, LOUD, HEARD, apById, net, radios, heard, rssiAt, loudest, overlap, apHealth, clientsOf, wifiScan, setAp, classify, setWids, rogueAlerts,
     // scanner

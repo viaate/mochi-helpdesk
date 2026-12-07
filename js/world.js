@@ -337,6 +337,7 @@
     g.fillStyle = '#4a3352'; g.fillRect(bx + 3, by + 11, 3, 1); g.fillRect(bx + 4, by + 12, 1, 1);
     if (kind === '!') { g.fillStyle = '#ff5f8f'; g.fillRect(bx + 4, by + 2, 1, 5); g.fillRect(bx + 3, by + 3, 3, 3); g.fillRect(bx + 4, by + 8, 1, 1); }
     else if (kind === '...') { g.fillStyle = '#9b86b5'; g.fillRect(bx + 1, by + 5, 1, 1); g.fillRect(bx + 4, by + 5, 1, 1); g.fillRect(bx + 7, by + 5, 1, 1); }
+    else if (kind === 'job') { g.fillStyle = '#b8743a'; g.fillRect(bx + 1, by + 4, 7, 5); g.fillStyle = '#8a5326'; g.fillRect(bx + 3, by + 2, 3, 1); g.fillRect(bx + 3, by + 3, 1, 1); g.fillRect(bx + 5, by + 3, 1, 1); g.fillRect(bx + 1, by + 6, 7, 1); g.fillStyle = '#ffd77a'; g.fillRect(bx + 4, by + 6, 1, 1); }
     else if (kind === '?') { g.fillStyle = '#7a52c7'; g.fillRect(bx + 3, by + 2, 3, 1); g.fillRect(bx + 2, by + 3, 1, 1); g.fillRect(bx + 6, by + 3, 1, 2); g.fillRect(bx + 5, by + 5, 1, 1); g.fillRect(bx + 4, by + 6, 1, 1); g.fillRect(bx + 4, by + 8, 1, 1); }
     else { g.fillStyle = '#ff5f8f'; g.fillRect(bx + 2, by + 3, 2, 2); g.fillRect(bx + 5, by + 3, 2, 2); g.fillRect(bx + 2, by + 4, 5, 2); g.fillRect(bx + 3, by + 6, 3, 1); g.fillRect(bx + 4, by + 7, 1, 1); }
   }

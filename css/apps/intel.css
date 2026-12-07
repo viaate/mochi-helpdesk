@@ -1,0 +1,111 @@
+/* intel.css: Threat Intelligence (apps/intel.js, .ti-). Every selector starts with .win11 */
+.win11 .ti {
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; outline: none;
+  background: #f5f4f8; color: #1b1b1f; font: 400 13px/19px 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif;
+}
+.win11 .ti [hidden] { display: none !important; }
+.win11 .ti svg { display: block; }
+.win11 .ti h2, .win11 .ti h3, .win11 .ti h4 { margin: 0; font-family: 'Segoe UI', 'Segoe UI Variable Display', system-ui, sans-serif; letter-spacing: 0; color: inherit; }
+.win11 .ti-dim { color: #616169; }
+.win11 .ti-dim.small, .win11 .ti .small { font-size: 12px; }
+.win11 .ti-mono { font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; font-size: 12px; }
+.win11 .ti-hash, .win11 .ti-wrap { word-break: break-all; }
+.win11 .ti-nowrap { white-space: nowrap; }
+.win11 .ti code { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; background: rgba(0, 0, 0, .05); padding: 0 4px; border-radius: 3px; }
+
+/* lock splash */
+.win11 .ti-lock { position: absolute; inset: 0; display: grid; place-items: center; background: #efedf4; padding: 24px; }
+.win11 .ti-lock[hidden] { display: none !important; }
+.win11 .ti-lockcard { max-width: 420px; padding: 28px 30px; background: #fff; border: 1px solid #e3e0ea; border-radius: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .06); }
+.win11 .ti-lockcard svg { width: 64px; height: 64px; margin: 0 auto 12px; filter: grayscale(.6); opacity: .75; }
+.win11 .ti-lockcard h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin-bottom: 8px; }
+.win11 .ti-lockcard p { margin: 6px 0; }
+
+/* frame */
+.win11 .ti-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #2b1d5c; color: #fff; }
+.win11 .ti-logo svg { width: 30px; height: 30px; }
+.win11 .ti-ttl { display: flex; flex-direction: column; line-height: 17px; }
+.win11 .ti-ttl b { font-size: 15px; font-weight: 600; }
+.win11 .ti-ttl small { color: #cdbff2; font-size: 12px; }
+.win11 .ti-sp { flex: 1; }
+.win11 .ti-lic { font-size: 12px; color: #cdbff2; }
+.win11 .ti-body { flex: 1; min-height: 0; display: flex; }
+.win11 .ti-nav { flex: none; width: 168px; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: #edeaf4; border-right: 1px solid #ddd8e8; }
+.win11 .ti .ti-nav button { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 12px; text-align: left; border-radius: 5px; color: #2f2547; }
+.win11 .ti .ti-nav button:hover { background: #e0dbec; }
+.win11 .ti .ti-nav button.on { background: #fff; color: #2b1d5c; font-weight: 600; box-shadow: inset 3px 0 0 #7a52c7; }
+.win11 .ti-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #7a52c7; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.win11 .ti-navnote { margin: auto 4px 4px; font-size: 11.5px; line-height: 15px; color: #6b6280; }
+.win11 .ti-main { flex: 1; min-width: 0; overflow: auto; padding: 16px 18px; }
+.win11 .ti-h { font-size: 17px; font-weight: 600; margin-bottom: 4px !important; }
+.win11 .ti-main > p { margin: 0 2px 10px; }
+
+/* cards */
+.win11 .ti-card { max-width: 760px; padding: 14px 18px; margin-bottom: 12px; background: #fff; border: 1px solid #e3e0ea; border-radius: 8px; }
+.win11 .ti-card h2 { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+.win11 .ti-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.win11 .ti-card h4 { font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: #3b3150; }
+.win11 .ti-card p { margin: 6px 0 0; }
+.win11 .ti-sbox { display: flex; gap: 8px; }
+.win11 .ti-in { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #c9c4d4; border-radius: 5px; font: 13px 'Cascadia Mono', Consolas, monospace; color: inherit; background: #fff; }
+.win11 .ti-in:focus, .win11 .ti select:focus { outline: none; border-color: #7a52c7; box-shadow: 0 0 0 1px #7a52c7; }
+.win11 .ti select { height: 32px; padding: 0 8px; border: 1px solid #c9c4d4; border-radius: 5px; background: #fff; font: inherit; color: inherit; }
+.win11 .ti .ti-go { flex: none; min-height: 32px; padding: 6px 16px; border-radius: 5px; background: #7a52c7; color: #fff; font-weight: 600; line-height: 18px; text-align: center; }
+.win11 .ti .ti-go:hover { background: #6842b3; }
+.win11 .ti .ti-btn { min-height: 30px; padding: 4px 12px; border: 1px solid #c9c4d4; border-radius: 5px; background: #fff; color: #2f2547; line-height: 20px; }
+.win11 .ti .ti-btn:hover { background: #f4f2f8; }
+.win11 .ti .ti-del { min-height: 26px; padding: 2px 10px; color: #a4262c; }
+.win11 .ti .ti-lnk { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; color: #4b2f9a; text-align: left; max-width: 100%; }
+.win11 .ti .ti-lnk:hover .ti-mono { text-decoration: underline; }
+.win11 .ti-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.win11 .ti-rhead2 { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.win11 .ti-rhead2 .ti-row { margin-top: 0; }
+
+/* reputation */
+.win11 .ti-rep { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+.win11 .ti-rep.bad { background: #fde7e9; color: #a4262c; }
+.win11 .ti-rep.sus { background: #fff1e0; color: #8a4200; }
+.win11 .ti-rep.ok { background: #dff6dd; color: #0e700e; }
+.win11 .ti-rep.unk { background: #ecebf0; color: #4a4a55; }
+.win11 .ti-res { border-top: 4px solid #a19cb0; }
+.win11 .ti-res.bad { border-top-color: #d13438; }
+.win11 .ti-res.sus { border-top-color: #e3851b; }
+.win11 .ti-res.ok { border-top-color: #13a10e; }
+.win11 .ti-rhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.win11 .ti-rv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.win11 .ti-rv .ti-mono { font-size: 15px; font-weight: 600; }
+.win11 .ti-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.win11 .ti-score small { color: #616169; font-size: 11.5px; }
+.win11 .ti-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px !important; }
+.win11 .ti-tags span { padding: 0 8px; border-radius: 9px; background: #efeaf9; color: #4b2f9a; font-size: 11.5px; line-height: 18px; }
+.win11 .ti-dl { display: grid; grid-template-columns: 110px 1fr; gap: 3px 12px; margin: 10px 0 0; }
+.win11 .ti-dl dt { color: #616169; }
+.win11 .ti-dl dd { margin: 0; word-break: break-word; }
+.win11 .ti-seen, .win11 .ti-rel, .win11 .ti-recent { margin: 4px 0 0; padding-left: 18px; }
+.win11 .ti-rel, .win11 .ti-recent { list-style: none; padding-left: 0; }
+.win11 .ti-recent li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.win11 .ti-has { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: #efeaf9; }
+.win11 .ti-warnbox { border-left: 4px solid #e3851b; }
+.win11 .ti-err { margin-top: 8px !important; padding: 6px 10px; border-radius: 5px; background: #fde7e9; color: #7a1d24; }
+
+/* bulletins */
+.win11 .ti-bullist { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.win11 .ti .ti-bitem { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 10px 14px; background: #fff; border: 1px solid #e3e0ea; border-radius: 8px; text-align: left; }
+.win11 .ti .ti-bitem:hover { background: #faf9fc; border-color: #cfc6e4; }
+.win11 .ti-bitem .ti-dim { grid-column: 2; }
+.win11 .ti-bitem.unread b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: #7a52c7; vertical-align: middle; }
+.win11 .ti-sev { display: inline-block; padding: 0 8px; border-radius: 9px; background: #ecebf0; color: #4a4a55; font-size: 11.5px; font-weight: 700; line-height: 18px; }
+.win11 .ti-sev.hi { background: #fde7e9; color: #a4262c; }
+.win11 .ti-bul h2 { margin: 4px 0 6px; }
+.win11 .ti-bul h3 { margin-top: 14px; }
+
+/* indicators */
+.win11 .ti-tblwrap { max-width: 980px; overflow: auto; background: #fff; border: 1px solid #e3e0ea; border-radius: 8px; margin-top: 6px; }
+.win11 .ti-tbl { width: 100%; border-collapse: collapse; }
+.win11 .ti-tbl th { position: sticky; top: 0; z-index: 1; background: #faf9fc; text-align: left; font-weight: 600; font-size: 12px; color: #4a4a52; padding: 7px 10px; border-bottom: 1px solid #e3e0ea; white-space: nowrap; }
+.win11 .ti-tbl td { padding: 6px 10px; border-bottom: 1px solid #efedf3; vertical-align: middle; }
+.win11 .ti-act { display: inline-block; padding: 0 8px; border-radius: 9px; background: #ecebf0; color: #3b3150; font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.win11 .ti-act.blk { background: #fde7e9; color: #a4262c; }
+.win11 .ti-grid { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 4px 0 8px; }
+.win11 .ti-grid label { font-weight: 600; }
+.win11 .ti-form { border-left: 4px solid #7a52c7; }

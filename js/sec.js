@@ -683,6 +683,9 @@ Service Account:  LocalSystem` },
     }
     pc.procs = pc.procs.filter(x => x !== p);
     stamp(w, `pc:${pcName}:proc:${p.exe.toLowerCase()}`, 'end', by, p.name);
+    // A running service that keeps this program alive starts it again straight away (new PID).
+    const keeper = (pc.svcs || []).find(s => s.status === 'Running' && s.spawns && lc(s.spawns.exe) === lc(p.exe));
+    if (keeper) { pc.procs.push(Object.assign({}, p, { pid: p.pid + 4 + Math.floor(Math.random() * 400) })); return { ok: true, respawned: keeper.name }; }
     return { ok: true };
   }
   function setStartup(w, pcName, id, on, by) {
@@ -694,6 +697,7 @@ Service Account:  LocalSystem` },
     pc.apps = pc.apps.filter(x => x !== a);
     if (a.startupId) pc.startup = pc.startup.filter(s => s.id !== a.startupId);
     if (a.procExe) pc.procs = pc.procs.filter(p => p.exe !== a.procExe);
+    if (a.svcId && pc.svcs) { const sv = pc.svcs.find(x => x.id === a.svcId); if (sv) { pc.svcs = pc.svcs.filter(x => x !== sv); stamp(w, `pc:${pcName}:svc:${lc(sv.id)}`, 'delete', by, sv.name); } }
     stamp(w, `pc:${pcName}:app:${id}`, 'uninstall', by, a.name);
   }
   function setRtp(w, pcName, on, by) { const d = w.pcs[pcName].defender; if (d.rtp === !!on) return; d.rtp = !!on; stamp(w, `pc:${pcName}:rtp`, on ? 'enable' : 'disable', by); }
@@ -723,6 +727,124 @@ Service Account:  LocalSystem` },
     t.status = 'allowed'; stamp(w, `pc:${pcName}:threat:${id}`, 'restore', by, t.name);
   }
   function pcRead(w, pcName, what, by) { read(w, `pc:${pcName}:${what}`, by); }
+
+
+  // ================================================================
+  // SERVICES AND PRINTERS (the Services console, services.msc, and Settings > Printers & scanners). CompTIA A+ ground.
+  // ================================================================
+  // svc: { id (service name), name (display name), desc, status 'Running'|'Stopped', start, logon, path, pid, noStop (Windows won't let you), deps, spawns (an exe it keeps alive), bad }
+  const SVC_START = ['Automatic', 'Automatic (Delayed Start)', 'Manual', 'Disabled'];
+  const SVCHOST = k => `C:\\Windows\\system32\\svchost.exe -k ${k} -p`;
+  const SVC_BASE = [
+    ['AudioEndpointBuilder', 'Windows Audio Endpoint Builder', 'Manages audio devices for the Windows Audio service. If this service is stopped, audio devices and effects will not function properly.', 'Running', 'Automatic', 'Local System', SVCHOST('LocalSystemNetworkRestricted')],
+    ['Audiosrv', 'Windows Audio', 'Manages audio for Windows-based programs. If this service is stopped, audio devices and effects will not function properly.', 'Running', 'Automatic', 'Local Service', SVCHOST('LocalServiceNetworkRestricted')],
+    ['BFE', 'Base Filtering Engine', 'The Base Filtering Engine (BFE) is a service that manages firewall and Internet Protocol security (IPsec) policies. Stopping or disabling the BFE service will significantly reduce the security of the system.', 'Running', 'Automatic', 'Local Service', SVCHOST('LocalServiceNoNetworkFirewall'), { noStop: true }],
+    ['BITS', 'Background Intelligent Transfer Service', 'Transfers files in the background using idle network bandwidth. Windows Update uses it to download updates.', 'Running', 'Automatic (Delayed Start)', 'Local System', SVCHOST('netsvcs')],
+    ['CryptSvc', 'Cryptographic Services', 'Provides three management services: the Catalog Database Service, which confirms the signatures of Windows files; the Protected Root Service, which adds and removes trusted root certificates; and the Automatic Root Certificate Update Service.', 'Running', 'Automatic', 'Network Service', SVCHOST('NetworkService')],
+    ['DcomLaunch', 'DCOM Server Process Launcher', 'The DCOMLAUNCH service launches COM and DCOM servers in response to object activation requests. If this service is stopped or disabled, programs using COM or DCOM will not function properly.', 'Running', 'Automatic', 'Local System', SVCHOST('DcomLaunch'), { noStop: true }],
+    ['Dhcp', 'DHCP Client', 'Registers and updates IP addresses and DNS records for this computer. If this service is stopped, this computer will not receive dynamic IP addresses and DNS updates.', 'Running', 'Automatic', 'Local Service', SVCHOST('LocalServiceNetworkRestricted')],
+    ['Dnscache', 'DNS Client', 'The DNS Client service (dnscache) caches Domain Name System (DNS) names and registers the full computer name for this computer.', 'Running', 'Automatic', 'Network Service', SVCHOST('NetworkService'), { noStop: true }],
+    ['EventLog', 'Windows Event Log', 'This service manages events and event logs. It supports logging events, querying events, subscribing to events, archiving event logs, and managing event metadata. Stopping this service may compromise security and reliability of the system.', 'Running', 'Automatic', 'Local Service', SVCHOST('LocalServiceNetworkRestricted'), { noStop: true }],
+    ['LanmanServer', 'Server', 'Supports file, print, and named-pipe sharing over the network for this computer.', 'Running', 'Automatic', 'Local System', SVCHOST('netsvcs')],
+    ['LanmanWorkstation', 'Workstation', 'Creates and maintains client network connections to remote servers using the SMB protocol. If this service is stopped, these connections will be unavailable.', 'Running', 'Automatic', 'Network Service', SVCHOST('NetworkService')],
+    ['mpssvc', 'Windows Defender Firewall', 'Windows Defender Firewall helps protect your computer by preventing unauthorized users from gaining access to your computer through the Internet or a network.', 'Running', 'Automatic', 'Local Service', SVCHOST('LocalServiceNoNetworkFirewall'), { noStop: true }],
+    ['Netlogon', 'Netlogon', 'Maintains a secure channel between this computer and the domain controller for authenticating users and services.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\system32\\lsass.exe'],
+    ['RemoteRegistry', 'Remote Registry', 'Enables remote users to modify registry settings on this computer. Disabled by default: keep it that way.', 'Stopped', 'Disabled', 'Local Service', SVCHOST('localService')],
+    ['RpcSs', 'Remote Procedure Call (RPC)', 'The RPCSS service is the Service Control Manager for COM and DCOM servers. If this service is stopped or disabled, programs using COM or DCOM will not function properly.', 'Running', 'Automatic', 'Network Service', SVCHOST('rpcss'), { noStop: true }],
+    ['Schedule', 'Task Scheduler', 'Enables a user to configure and schedule automated tasks on this computer.', 'Running', 'Automatic', 'Local System', SVCHOST('netsvcs'), { noStop: true }],
+    ['SecurityHealthService', 'Windows Security Service', 'Windows Security Service handles unified device protection and health information.', 'Running', 'Manual', 'Local System', 'C:\\Windows\\system32\\SecurityHealthService.exe', { noStop: true }],
+    ['Spooler', 'Print Spooler', 'This service spools print jobs and handles interaction with the printer. If you turn off this service, you won\'t be able to print or see your printers.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\System32\\spoolsv.exe'],
+    ['TermService', 'Remote Desktop Services', 'Allows users to connect interactively to a remote computer. To prevent remote use of this computer, clear the checkboxes on the Remote tab of the System properties control panel item.', 'Stopped', 'Manual', 'Network Service', SVCHOST('termsvcs')],
+    ['Themes', 'Themes', 'Provides user experience theme management.', 'Running', 'Automatic', 'Local System', SVCHOST('netsvcs')],
+    ['UsoSvc', 'Update Orchestrator Service', 'Manages Windows Updates. If stopped, your devices will not be able to download and install the latest updates.', 'Running', 'Automatic (Delayed Start)', 'Local System', SVCHOST('netsvcs')],
+    ['W32Time', 'Windows Time', 'Maintains date and time synchronization on all clients and servers in the network. Kerberos sign-ins fail if clocks drift more than 5 minutes apart.', 'Running', 'Manual', 'Local Service', SVCHOST('LocalService')],
+    ['WinDefend', 'Microsoft Defender Antivirus Service', 'Helps protect users from malware and other potentially unwanted software.', 'Running', 'Automatic', 'Local System', '"C:\\ProgramData\\Microsoft\\Windows Defender\\platform\\4.18.24090.11-0\\MsMpEng.exe"', { noStop: true }],
+    ['WinRM', 'Windows Remote Management (WS-Management)', 'Windows Remote Management (WinRM) service implements the WS-Management protocol for remote management.', 'Stopped', 'Manual', 'Network Service', SVCHOST('NetworkService')],
+    ['WSearch', 'Windows Search', 'Provides content indexing, property caching, and search results for files, e-mail, and other content.', 'Running', 'Automatic (Delayed Start)', 'Local System', 'C:\\Windows\\system32\\SearchIndexer.exe /Embedding'],
+    ['wuauserv', 'Windows Update', 'Enables the detection, download, and installation of updates for Windows and other programs. If this service is disabled, users of this computer will not be able to use Windows Update or its automatic updating feature.', 'Running', 'Manual', 'Local System', SVCHOST('netsvcs')],
+  ];
+  const SVC_DC = [
+    ['ADWS', 'Active Directory Web Services', 'This service provides a Web Service interface to instances of the directory service (AD DS and AD LDS). PowerShell\'s Active Directory module talks to it.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\ADWS\\Microsoft.ActiveDirectory.WebServices.exe'],
+    ['DFSR', 'DFS Replication', 'Replicates folders (like SYSVOL, where Group Policy lives) between domain controllers.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\system32\\DFSRs.exe'],
+    ['DNS', 'DNS Server', 'Enables DNS clients to resolve DNS names by answering DNS queries and dynamic DNS update requests. Every PC in mochi.local uses it.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\system32\\dns.exe', { noStop: true }],
+    ['IsmServ', 'Intersite Messaging', 'Enables messages to be exchanged between computers running Windows Server sites.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\System32\\ismserv.exe'],
+    ['Kdc', 'Kerberos Key Distribution Center', 'On domain controllers, this service enables users to log on to the network using the Kerberos authentication protocol.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\System32\\lsass.exe', { noStop: true }],
+    ['NTDS', 'Active Directory Domain Services', 'AD DS Domain Controller service. If this service is stopped, users will be unable to log on to the network.', 'Running', 'Automatic', 'Local System', 'C:\\Windows\\System32\\lsass.exe', { noStop: true }],
+  ];
+  const svcRow = (r, i) => Object.assign({ id: r[0], name: r[1], desc: r[2], status: r[3], start: r[4], logon: r[5], path: r[6], pid: r[3] === 'Running' ? 900 + ((i * 397) % 7000) : 0, deps: [] }, r[7] || {});
+  const baseSvcs = name => SVC_BASE.concat(name === 'DC01' ? SVC_DC : []).map(svcRow).sort((a, b) => a.name.localeCompare(b.name));
+  function basePrinters(name) {
+    const pdf = { id: 'pdf', name: 'Microsoft Print to PDF', model: 'Microsoft Print To PDF', port: 'PORTPROMPT:', where: 'This PC', queue: [] };
+    const office = { id: 'pr2', name: 'Office Printer (InkPaw OfficeJet 9000)', model: 'InkPaw OfficeJet 9000 PCL6', port: '10.0.0.60', where: 'Office, by Dumpling\'s desk', queue: [] };
+    if (name === 'BAKERY-PC-01') return [{ id: 'pr1', name: 'Kitchen Order Printer', model: 'Epson TM-m30III Receipt', port: 'USB001', where: 'Kitchen counter (USB cable)', def: true, queue: [] }, office, pdf];
+    if (name === 'DC01') return [pdf];
+    return [Object.assign({ def: true }, office), pdf];
+  }
+  function pcExtras(pc) { if (!pc.svcs) pc.svcs = baseSvcs(pc.name); if (!pc.printers) pc.printers = basePrinters(pc.name); if (!pc.printed) pc.printed = []; return pc; }
+  const svcsOf = pc => pcExtras(pc).svcs;
+  const printersOf = pc => pcExtras(pc).printers;
+  const svcBy = (pc, id) => svcsOf(pc).find(x => lc(x.id) === lc(id) || lc(x.name) === lc(id)) || null;
+  const spoolerOn = pc => { const s = svcBy(pc, 'Spooler'); return !!s && s.status === 'Running'; };
+  // The spooler works through each queue: jobs print in order until it meets a stuck job. Jobs being deleted vanish when the spooler (re)starts.
+  function spool(pc, restarted) {
+    if (!spoolerOn(pc)) return;
+    for (const pr of printersOf(pc)) {
+      if (restarted) pr.queue = pr.queue.filter(j => j.status !== 'Deleting');
+      while (pr.queue.length && !pr.queue[0].stuck && pr.queue[0].status !== 'Deleting' && pr.queue[0].status !== 'Paused') { const j = pr.queue.shift(); pc.printed.push({ doc: j.doc, printer: pr.name, at: Date.now() }); }
+      for (const j of pr.queue) if (!j.stuck && j.status !== 'Paused' && j.status !== 'Deleting') j.status = '';
+    }
+  }
+  const svcStamp = (w, pcName, s, op, by, d) => stamp(w, `pc:${pcName}:svc:${lc(s.id)}`, op, by, d || s.name);
+  function svcAfterStart(w, pc, s, restarted) {
+    s.pid = 900 + Math.floor(Math.random() * 7000);
+    if (s.spawns && !pc.procs.some(p => lc(p.exe) === lc(s.spawns.exe))) pc.procs.push(Object.assign({}, s.spawns, { pid: 9000 + Math.floor(Math.random() * 900) }));
+    if (lc(s.id) === 'spooler') spool(pc, restarted);
+  }
+  // Returns { ok } or { err, code, msg } the way the Services console reports it.
+  function svcStart(w, pcName, id, by) {
+    const pc = w.pcs[pcName], s = pc && svcBy(pc, id); if (!s) return { err: true, code: 1060, msg: 'The specified service does not exist as an installed service.' };
+    if (s.status === 'Running') return { ok: true, already: true };
+    if (s.start === 'Disabled') return { err: true, code: 1058, msg: 'The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.' };
+    s.status = 'Running'; svcAfterStart(w, pc, s, true);
+    svcStamp(w, pcName, s, 'start', by);
+    return { ok: true };
+  }
+  function svcStop(w, pcName, id, by) {
+    const pc = w.pcs[pcName], s = pc && svcBy(pc, id); if (!s) return { err: true, code: 1060, msg: 'The specified service does not exist as an installed service.' };
+    if (s.status !== 'Running') return { ok: true, already: true };
+    if (s.noStop) return { err: true, code: 5, msg: 'Access is denied.' };
+    s.status = 'Stopped'; s.pid = 0;
+    if (s.spawns) pc.procs = pc.procs.filter(p => lc(p.exe) !== lc(s.spawns.exe));
+    svcStamp(w, pcName, s, 'stop', by);
+    return { ok: true };
+  }
+  function svcRestart(w, pcName, id, by) {
+    const pc = w.pcs[pcName], s = pc && svcBy(pc, id); if (!s) return { err: true, code: 1060, msg: 'The specified service does not exist as an installed service.' };
+    if (s.noStop) return { err: true, code: 5, msg: 'Access is denied.' };
+    if (s.start === 'Disabled') return { err: true, code: 1058, msg: 'The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.' };
+    s.status = 'Running'; svcAfterStart(w, pc, s, true);
+    svcStamp(w, pcName, s, 'restart', by);
+    return { ok: true };
+  }
+  function svcSetStart(w, pcName, id, start, by) {
+    const pc = w.pcs[pcName], s = pc && svcBy(pc, id); if (!s || !SVC_START.includes(start) || s.start === start) return false;
+    s.start = start; svcStamp(w, pcName, s, 'set', by, `${s.name}: startup type ${start}`);
+    return true;
+  }
+  // Print queue. Cancelling a stuck job only marks it "Deleting": it sits there until the Print Spooler restarts.
+  const printerBy = (pc, id) => printersOf(pc).find(x => x.id === id) || null;
+  function jobCancel(w, pcName, prId, jobId, by) {
+    const pc = w.pcs[pcName], pr = pc && printerBy(pc, prId), j = pr && pr.queue.find(x => x.id === jobId); if (!j || j.status === 'Deleting') return;
+    if (j.stuck || !spoolerOn(pc)) j.status = 'Deleting';
+    else pr.queue = pr.queue.filter(x => x !== j);
+    stamp(w, `pc:${pcName}:printjob:${jobId}`, 'cancel', by, j.doc);
+    spool(pc);
+  }
+  function jobPause(w, pcName, prId, jobId, on, by) {
+    const pc = w.pcs[pcName], pr = pc && printerBy(pc, prId), j = pr && pr.queue.find(x => x.id === jobId); if (!j || j.status === 'Deleting' || j.stuck) return;
+    j.status = on ? 'Paused' : ''; stamp(w, `pc:${pcName}:printjob:${jobId}`, on ? 'pause' : 'resume', by, j.doc);
+    spool(pc);
+  }
 
   // ================================================================
   // GROUP POLICY
@@ -971,6 +1093,32 @@ Service Account:  LocalSystem` },
     pc.apps = pc.apps.filter(a => a.id !== 'ax'); pc.startup = pc.startup.filter(s => s.id !== 'sty'); pc.procs = pc.procs.filter(p => !p.bad);
     for (const t of pc.defender.threats) if (t.id === 'th2') t.status = 'removed';
   };
+
+  // --- A+ side job: the kitchen order printer is jammed by one huge stuck job, and the spooler won't start by itself ---
+  SC.printJam = (w) => {
+    const pc = pcExtras(w.pcs['BAKERY-PC-01']), pr = printerBy(pc, 'pr1'), now = Date.now();
+    const job = (id, doc, pages, size, ago, o) => Object.assign({ id, doc, owner: 'bhoneypaw', pages, size, t: now - ago * MIN, status: '' }, o || {});
+    pr.queue = [
+      job('j1', 'Winter specials poster.pdf', 400, '182 MB', 47, { stuck: true, status: 'Error - Printing', printedPages: 0 }),
+      job('j2', 'Order #1182 (table 4)', 1, '14.2 KB', 31),
+      job('j3', 'Order #1183 (pickup: Hazel)', 1, '12.8 KB', 18),
+      job('j4', 'Order #1184 (delivery: Noodle)', 1, '15.1 KB', 6),
+    ];
+    const sp = svcBy(pc, 'Spooler'); sp.start = 'Manual'; sp.status = 'Running';
+  };
+  // --- A+ side job: "DriverBoost Pro" (a potentially unwanted program) on Sprout's PC ---
+  SC.driverBoost = (w) => {
+    const pc = pcExtras(w.pcs['OFFICE-PC-02']), day = (d => `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`)(new Date(Date.now() - 2 * DAY));
+    const proc = { pid: 6212, name: 'DriverBoost Pro', exe: 'DBoost.exe', group: 'app', cpu: 38.6, mem: 612, disk: 4.1, net: 2.2, user: 'snibbles', publisher: 'Boostly Software Ltd', path: 'C:\\Program Files\\Boostly\\DriverBoost\\DBoost.exe', desc: 'DriverBoost Pro', status: '', crit: false, bad: true };
+    if (!pc.procs.some(p => p.exe === 'DBoost.exe')) pc.procs.splice(2, 0, proc);
+    if (!pc.apps.some(a => a.id === 'adb')) pc.apps.push({ id: 'adb', name: 'DriverBoost Pro 7', publisher: 'Boostly Software Ltd', version: '7.3.0.218', size: '96.4 MB', installed: day, bad: true, svcId: 'DBoostSvc', procExe: 'DBoost.exe', startupId: 'stdb' });
+    if (!pc.startup.some(s => s.id === 'stdb')) pc.startup.push({ id: 'stdb', name: 'DriverBoost Pro', publisher: 'Boostly Software Ltd', enabled: true, impact: 'High', cmd: '"C:\\Program Files\\Boostly\\DriverBoost\\DBoost.exe" /tray /scan-on-start', bad: true });
+    if (!pc.svcs.some(s => s.id === 'DBoostSvc')) {
+      pc.svcs.push({ id: 'DBoostSvc', name: 'DriverBoost Update Service', desc: 'Keeps DriverBoost Pro running and up to date.', status: 'Running', start: 'Automatic', logon: 'Local System', path: '"C:\\Program Files\\Boostly\\DriverBoost\\DBoostSvc.exe"', pid: 4404, deps: [], bad: true, spawns: proc });
+      pc.svcs.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    const wu = svcBy(pc, 'wuauserv'); wu.start = 'Disabled'; wu.status = 'Stopped'; wu.pid = 0;
+  };
   // --- Chapter 6: reported emails ---
   SC.reportedOn = (w) => {
     if (w.portal.msgs.some(m => m.camp === 'c-r1')) return;
@@ -1128,6 +1276,7 @@ Service Account:  LocalSystem` },
     portalSeed(w, r, now);
     pcsSeed(w, r);
     w.pcs.DC01 = serverPc(rng(4410));
+    for (const pc of Object.values(w.pcs)) pcExtras(pc);
     gpoSeed(w, r, now);
     filesSeed(w, now);
     w.answers = {};
@@ -1138,6 +1287,7 @@ Service Account:  LocalSystem` },
   function ensure(w) {
     if (w && !w.sec) seed(w);
     if (w && w.pcs && !w.pcs.DC01) w.pcs.DC01 = serverPc(rng(4410));
+    if (w && w.pcs) for (const pc of Object.values(w.pcs)) pcExtras(pc);
     return w;
   }
   function nameOf(w, id) {
@@ -1150,6 +1300,10 @@ Service Account:  LocalSystem` },
     if (k === 'alert') return 'an alert';
     if (k === 'gpo') { const x = gpo(w, v); return x ? `GPO "${x.name}"` : 'a GPO'; }
     if (k === 'file') return `files in ${v}`;
+    if (k === 'pc' && rest[1] === 'svc') { const pc = w.pcs && w.pcs[rest[0]], sv = pc && (pc.svcs || []).find(x => lc(x.id) === lc(rest[2])); return `the ${sv ? sv.name : rest[2]} service on ${rest[0]}`; }
+    if (k === 'pc' && rest[1] === 'printjob') return `a print job on ${rest[0]}`;
+    if (k === 'pc' && rest[1] === 'printq') return `the print queue on ${rest[0]}`;
+    if (k === 'pc' && rest[1] === 'svcs') return `Services on ${rest[0]}`;
     if (k === 'pc') return `${rest[0]} (${rest.slice(1).join(' ')})`;
     if (k === 'evt') return `the ${v} log`;
     return null;
@@ -1166,6 +1320,8 @@ Service Account:  LocalSystem` },
     msgHeaders, msg, campaign, setVerdict, softDelete, restoreMsg, blockAdd, blockRemove, isBlocked, inboxRules, ruleSet, ruleRemove, device, isolate, alertSet, addAlert,
     // pcs
     procBy, pcCpu, endTask, setStartup, uninstall, setRtp, scan, threatAction, restoreThreat, pcRead,
+    // services and printers
+    SVC_START, pcExtras, svcsOf, svcBy, svcStart, svcStop, svcRestart, svcSetStart, printersOf, printerBy, spoolerOn, jobCancel, jobPause,
     // group policy
     GP, GP_FOLDERS, gpDef, DDP_ID, DDCP_ID, gpo, linksAt, linksOf, gpoCreate, gpoDelete, gpoRename, gpoSetStatus, link, unlink, linkSet, setBlocked, isBlockedOU, gpSet, effective, domainPolicy, minPwLen, lockoutThreshold,
     // files

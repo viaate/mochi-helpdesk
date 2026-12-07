@@ -1,4 +1,4 @@
-// vuln.js: Vulnerability Scanner on DC01 (unlocked by CompTIA Security+ or PenTest+; web checks need PenTest+).
+// vuln.js: Vulnerability Scanner on DC01 (unlocked by CompTIA Security+, CySA+ or PenTest+; web checks need PenTest+).
 // The screen for TOOLS' scanner (js/tools.js). It only finds and explains problems: fixes happen in the real tools.
 // It refuses any target outside 10.0.0.0/24 (the rules of engagement), and never logs in to anything with passwords it finds.
 // onOpen(arg): 'new' | 'results' | 'hosts' | 'history' | 'scope'.
@@ -19,7 +19,7 @@
     el.innerHTML = `<div class="vs" tabindex="-1">
       <header class="vs-top"><span class="vs-logo">${ICON}</span><div class="vs-ttl"><b>Vulnerability Scanner</b><small>Mochi Co. network · 10.0.0.0/24 only</small></div><span class="vs-sp"></span><span class="vs-lic"></span></header>
       <div class="vs-body"><nav class="vs-nav">${[['new', 'New scan'], ['results', 'Results'], ['hosts', 'Hosts'], ['history', 'History'], ['scope', 'Scope rules']].map(([k, l]) => `<button data-page="${k}">${l}</button>`).join('')}</nav><main class="vs-main"></main></div>
-      <div class="vs-lock" hidden><div class="vs-lockcard">${ICON}<h2>Vulnerability Scanner is locked</h2><p>Earn <b>CompTIA Security+</b> or <b>CompTIA PenTest+</b> at Byte Mart (the vending machine in the break room) to unlock it.</p><p class="vs-dim">A vulnerability scanner checks your own network for known weaknesses, so you can fix them before someone else finds them.</p></div></div>
+      <div class="vs-lock" hidden><div class="vs-lockcard">${ICON}<h2>Vulnerability Scanner is locked</h2><p>Earn <b>CompTIA Security+</b>, <b>CySA+</b> or <b>PenTest+</b> at Byte Mart (the vending machine in the break room) to unlock it.</p><p class="vs-dim">A vulnerability scanner checks your own network for known weaknesses, so you can fix them before someone else finds them.</p></div></div>
     </div>`;
     const root = el.querySelector('.vs'), main = root.querySelector('.vs-main');
     const W = () => { const w = ctx.world(); if (w) T().ensure(w); return w; };
@@ -120,7 +120,7 @@
       if (!on) return;
       if (S.w !== w) { S.w = w; S.err = null; S.sel = null; S.scanId = null; } // a reset or a different ticket
       if (S.scanId && !scans().some(s => s.id === S.scanId)) { S.scanId = null; S.sel = null; }
-      root.querySelector('.vs-lic').textContent = hasPerk('web') ? 'License: Security+ · PenTest+ (web checks)' : 'License: basic (no web checks)';
+      root.querySelector('.vs-lic').textContent = hasPerk('web') ? 'License: PenTest+ (with web checks)' : 'License: basic (no web checks)';
       root.querySelectorAll('.vs-nav [data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === S.page));
       const focused = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-targets]') && root.contains(document.activeElement);
       const caret = focused ? document.activeElement.selectionStart : null;

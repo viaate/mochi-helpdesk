@@ -147,3 +147,28 @@
   .labshelf figcaption { font-size: 10px; }
   .shead .stitle p { display: none; }
 }
+
+/* certification bundles: what each cert gives you */
+.bundle { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); }
+.bundle li { position: relative; padding: 4px 8px 4px 30px; border: 2px solid var(--ink); border-radius: 10px; background: #fffaf3; min-height: 26px; }
+.bundle li::before { position: absolute; left: 7px; top: 4px; font-size: 15px; line-height: 18px; }
+.bundle li b { color: var(--pinkd); }
+.bundle li small { color: var(--ink2); font-size: 12px; }
+.bundle .b-tool::before { content: '\1F6E0'; }
+.bundle .b-jobs::before { content: '\1F4BC'; }
+.bundle .b-perk::before { content: '\2728'; }
+.bundle .b-plus::before { content: '\1FA99'; }
+.bundle .b-wear { padding-left: 50px; }
+.bundle .b-wear::before { content: none; }
+.bundle .bwear { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; }
+.bundle .bwear canvas { width: 40px; height: auto; image-rendering: pixelated; }
+.certok .bundle { max-width: 520px; margin: 4px auto 10px; text-align: left; }
+.refund { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px dashed var(--ink); border-radius: 12px; background: var(--butter2); }
+.sitem .owned + .have + button { margin-top: 6px; width: 100%; }
+
+.sitem .sfoot { grid-column: 1 / -1; margin-top: -4px; }
+.sfoot .sfor { margin: 0 0 2px; font-size: 13px; color: var(--ink2); }
+.sfoot .sfor b { color: var(--pinkd); }
+.sfoot .bundle { display: grid; grid-template-columns: 1fr 1fr; }
+.sfoot .bundle .b-tool, .sfoot .bundle .b-jobs, .sfoot .bundle .b-perk { grid-column: 1 / -1; }
+@media (max-width: 640px) { .sfoot .bundle { grid-template-columns: 1fr; } }

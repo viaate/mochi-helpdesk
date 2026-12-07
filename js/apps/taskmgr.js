@@ -1,7 +1,8 @@
 // taskmgr.js: Task Manager on a coworker's PC, made to look like Windows 11 24H2 (light theme).
 // Pages: Processes, Performance, App history, Startup apps, Users, Details, Services, Settings.
 // onOpen(arg): 'processes' | 'performance' | 'apphistory' | 'startup' | 'users' | 'details' | 'services' | 'settings'
-// Changes go through SEC.endTask / SEC.setStartup; looks are logged with SEC.pcRead ('procs', 'startup').
+// Changes go through SEC.endTask / SEC.setStartup / SEC.svcStart...; looks are logged with SEC.pcRead ('procs', 'startup').
+// The Services page shows the PC's real services (sec.js). Starting and stopping them needs CompTIA A+ (PERKS('services')).
 (function () {
   'use strict';
   window.APPS_EXTRA = window.APPS_EXTRA || {};
@@ -214,7 +215,13 @@
       return viewProcs(getPc()).find(p => p.pid === +m[1]) || null;
     }
     function selStartup() { const pc = getPc(); const m = /^s:(.+)$/.exec(S.sel || ''); return pc && m ? pc.startup.find(s => s.id === m[1]) || null : null; }
-    function selService() { const m = /^sv:(.+)$/.exec(S.sel || ''); return m ? SERVICES.find(s => s.name === m[1]) || null : null; }
+    const GRP = { 'svchost.exe': 1 };
+    function liveServices() {
+      const pc = getPc();
+      if (!pc || !window.SEC || !SEC.svcsOf) return SERVICES;
+      return SEC.svcsOf(pc).map(s => { const g = /-k (\w+)/.exec(s.path || ''); return { name: s.id, pid: s.status === 'Running' && s.pid ? String(s.pid) : '', desc: s.name, st: s.status, grp: g ? g[1] : '', live: s }; });
+    }
+    function selService() { const m = /^sv:(.+)$/.exec(S.sel || ''); return m ? liveServices().find(s => s.name === m[1]) || null : null; }
     function matchQ(...fields) { const q = lc(S.q.trim()); return !q || fields.some(f => lc(f).includes(q)); }
     function cmdPath(cmd) {
       const s = String(cmd || '').trim();
@@ -292,7 +299,7 @@
       set('eff', !p || p.group === 'win' || p.synthetic);
       pageEl.querySelectorAll('[data-cmd="eff"]').forEach(b => b.classList.toggle('on', !!p && S.eff.has(p.pid)));
       set('enable', !s || s.enabled); set('disable', !s || !s.enabled);
-      set('svstart', !sv || sv.st === 'Running'); set('svstop', !sv || sv.st !== 'Running'); set('svrestart', !sv || sv.st !== 'Running');
+      set('svstart', !sv || sv.st === 'Running'); set('svstop', !sv || sv.st !== 'Running' || !!(sv.live && sv.live.noStop)); set('svrestart', !sv || sv.st !== 'Running' || !!(sv.live && sv.live.noStop));
     }
     const arrow = (sort, col) => sort && sort.col === col ? `<i class="tm-sa">${sort.dir > 0 ? I.chevU : I.chevD}</i>` : '';
     const grid = (cls, cols, label) => `<div class="tm-grid" tabindex="0" role="treegrid" aria-label="${esc(label)}"><table class="tm-t ${cls}"><colgroup>${cols.map(w => `<col${w ? ` style="width:${w}px"` : ''}>`).join('')}</colgroup><thead></thead><tbody></tbody></table></div>`;
@@ -438,7 +445,7 @@
       const t = pageEl.querySelector('.tm-tsv'); if (!t) return;
       const so = S.sort.services;
       t.tHead.innerHTML = `<tr>${[['name', 'Name'], ['pid', 'PID'], ['desc', 'Description'], ['st', 'Status'], ['grp', 'Group']].map(([c, l]) => `<th data-col="${c}" class="${c === 'pid' ? 'num' : ''}">${arrow(so, c)}<span class="tm-thl">${l}</span></th>`).join('')}</tr>`;
-      const list = sortBy(SERVICES.filter(s => matchQ(s.name, s.desc, s.pid, s.grp)), so, (s, c) => c === 'pid' ? (+s.pid || 0) : s[c]);
+      const list = sortBy(liveServices().filter(s => matchQ(s.name, s.desc, s.pid, s.grp)), so, (s, c) => c === 'pid' ? (+s.pid || 0) : s[c]);
       setBody(list.map(s => `<tr ${rowAttrs('sv:' + s.name)}><td class="tm-nm"><i class="tm-pi">${PI.gear}</i><span class="tm-pn">${esc(s.name)}</span></td><td class="num">${esc(s.pid)}</td><td>${esc(s.desc)}</td><td>${s.st}</td><td>${esc(s.grp)}</td></tr>`).join(''), 5);
       syncCmds();
     }
@@ -655,7 +662,7 @@
       if (id === 'enable' && s) return setStartup(s, true);
       if (id === 'disable' && s) return setStartup(s, false);
       if (id === 'sprops' && s) return props(startupFile(s, getPc()));
-      if (/^sv/.test(id)) return note(id === 'svopen' ? '(The Services console isn\'t on this practice PC)' : '(Services can\'t be changed on this practice PC)');
+      if (/^sv/.test(id)) return svCmd(id.slice(2));
       if (id === 'delhist') return note('(Usage history was cleared)');
     }
     function viewItems() {
@@ -704,9 +711,9 @@
           { label: 'Search online', run: () => note('(Search is offline on this practice PC)') }, { label: 'Properties', run: () => props(startupFile(s, getPc())) }];
       } else if (/^sv:/.test(k)) {
         const sv = selService(); if (!sv) return;
-        const ch = () => note('(Services can\'t be changed on this practice PC)');
-        items = [{ label: 'Start', dis: sv.st === 'Running', run: ch }, { label: 'Stop', dis: sv.st !== 'Running', run: ch }, { label: 'Restart', dis: sv.st !== 'Running', run: ch }, SEP,
-          { label: 'Open Services', run: () => note('(The Services console isn\'t on this practice PC)') }, { label: 'Search online', run: () => note('(Search is offline on this practice PC)') },
+        const ns = !!(sv.live && sv.live.noStop);
+        items = [{ label: 'Start', dis: sv.st === 'Running', run: () => svCmd('start') }, { label: 'Stop', dis: sv.st !== 'Running' || ns, run: () => svCmd('stop') }, { label: 'Restart', dis: sv.st !== 'Running' || ns, run: () => svCmd('restart') }, SEP,
+          { label: 'Open Services', run: () => svCmd('open') }, { label: 'Search online', run: () => note('(Search is offline on this practice PC)') },
           { label: 'Go to details', dis: !sv.pid, run: () => go('details') }];
       } else return;
       S.ctxKey = k; tr.classList.add('ctx');
@@ -714,6 +721,17 @@
     }
 
     // ---------------- actions ----------------
+    function svCmd(k) {
+      const sv = selService();
+      const allowed = !window.PERKS || window.PERKS('services');
+      if (k === 'open') { if (window.APPS_EXTRA.services) ctx.open('services', sv ? sv.name : ''); return; }
+      if (!sv || !sv.live) return;
+      if (!allowed) return note('(Starting and stopping services is unlocked by CompTIA A+ from Byte Mart)');
+      const fn = { start: SEC.svcStart, stop: SEC.svcStop, restart: SEC.svcRestart }[k]; if (!fn) return;
+      const r = fn(W(), ctx.machine, sv.name, 'gui');
+      if (r && r.err) note(`(Couldn't ${k} ${sv.desc}: Error ${r.code}: ${r.msg})`); else ctx.changed();
+      fillServices();
+    }
     function endTask(fromDetails) {
       const p = selProc(); if (!p) return;
       if (p.synthetic) { ctx.close(); return; }

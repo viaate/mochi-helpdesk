@@ -1402,7 +1402,7 @@
           'If you find secrets, like a passwords file, you don\'t open or use them. You report them straight away, and the report explains each finding, how serious it is, and how to fix it.'],
         words: [['Penetration test', 'An approved, scoped test that looks for the holes a real attacker would find.'], ['Rules of engagement', 'The signed agreement: scope, dates, and what\'s off limits.'], ['Scope', 'Exactly which systems you may test.'], ['Directory listing', 'A web server showing a list of its files, because nobody put a page there.'], ['Finding', 'One problem in the report, with its severity and the fix.']],
         guiLabel: 'Vulnerability Scanner', guiApp: 'vuln',
-        gui: ['Open Vulnerability Scanner. Read Scope rules first.', 'New scan: targets 10.0.0.0/24. Tick Web app checks. Start scan.', 'Open Results. Click the Critical one and read it all. Then the High one.', 'Want to see it yourself? On Kali (from chapter 10), `curl http://10.0.0.26:8080/` shows the folder list. (Kiwi blocks opening the files.)', 'Press Resolve ticket and answer the report questions.'],
+        gui: ['Open Vulnerability Scanner. Read Scope rules first.', 'New scan: targets 10.0.0.0/24. Tick Web app checks. Start scan.', 'Open Results. Click the Critical one and read it all. Then the High one.', 'Want to see it yourself? On Kali (chapter 10, or right away with Linux+), `curl http://10.0.0.26:8080/` shows the folder list. (Kiwi blocks opening the files.)', 'Press Resolve ticket and answer the report questions.'],
         ps: [], check: ['Every Critical and High finding has been opened and read.'],
         note: 'Someone may ask you to "just check" something outside the scope. The answer is always: get it added to the rules of engagement in writing first.',
       },
@@ -1423,6 +1423,9 @@
       chips: ['10.0.0.0/24'],
     },
   ];
+  // Cert packs (js/side/*.js) add their side jobs and change-log names here.
+  const LABELS = [], NOTES = [];
+  function addSide(job) { const i = SIDE.findIndex(x => x.id === job.id); if (i >= 0) SIDE[i] = job; else SIDE.push(job); return job; }
   const sideById = id => SIDE.find(s => s.id === id) || null;
   // A side job happens on the finished office: every story ticket's fix, then the side job's problem.
   function sideWorld(id) {
@@ -1451,6 +1454,7 @@
   function label(w, id) {
     const o = A.byId(w, id); if (o) return o.display || o.name;
     const s = String(id);
+    for (const f of LABELS) { let r = null; try { r = f(w, s); } catch (e) { r = null; } if (r) return r; }
     let m;
     if (s === 'gpo:view') return 'Group Policy Management';
     if ((m = s.match(/^fw:list:(in|out)$/))) return `the ${m[1] === 'in' ? 'inbound' : 'outbound'} firewall rules`;
@@ -1528,6 +1532,9 @@
       if (e.op === 'read' || e.op === 'peek' || e.op === 'joined' || e.op === 'left') continue;
       const id = String(e.id), n = label(w, id), o = A.byId(w, id);
       const [k, a, b] = id.split(':');
+      let hooked = null;
+      for (const f of NOTES) { try { hooked = f(w, e, n); } catch (er) { hooked = null; } if (hooked) break; }
+      if (hooked) { add(hooked); continue; }
       if (o || k === 'ou') {
         const nm = o ? (o.display || o.name) : id.slice(3);
         if (e.op === 'unlock') add(`Unlocked ${nm}'s account.`);
@@ -1594,6 +1601,8 @@
         else if (b === 'rtp') add(`Turned ${e.op === 'enable' ? 'on' : 'off'} Real-time protection on ${a}.`);
         else if (b === 'scan') add(`Ran a ${String(e.d).toLowerCase()} on ${a}.`);
         else if (b === 'threat') add(`${e.op === 'quarantine' ? 'Quarantined' : e.op === 'remove' ? 'Removed' : e.op === 'allow' ? 'Allowed' : 'Restored'} ${e.d} on ${a}.`);
+        else if (b === 'svc') add(e.op === 'set' ? `Set ${String(e.d).replace(': startup type', "'s startup type to")} on ${a}.` : e.op === 'delete' ? `Removed ${e.d} from ${a} (with its app).` : `${{ start: 'Started', stop: 'Stopped', restart: 'Restarted' }[e.op] || 'Changed'} the ${e.d} service on ${a}.`);
+        else if (b === 'printjob') add(`${{ cancel: 'Cancelled', pause: 'Paused', resume: 'Resumed' }[e.op] || 'Changed'} the print job "${e.d}" on ${a}.`);
         else add(`Changed ${n}.`);
         continue;
       }
@@ -1625,6 +1634,10 @@
       if (vs.length) add(`Ran ${vs.length > 1 ? vs.length + ' vulnerability scans' : 'a vulnerability scan'} of the office${vs.some(e => /cred/.test(e.d || '')) ? ', with credentials' : ''}${vs.some(e => /web/.test(e.d || '')) ? ' and web checks' : ''}.`);
       const fr = [...new Set(rd.filter(e => String(e.id).startsWith('vuln:finding:')).map(e => String(e.id).slice(13)))].map(k2 => window.TOOLS && TOOLS.checkByKey(k2)).filter(Boolean);
       if (fr.length) add(`Read the details of ${fr.length > 2 ? fr.length + ' findings' : fr.map(c => `"${c.title}"`).join(' and ')}.`);
+      const tl = [...new Set(rd.filter(e => String(e.id).startsWith('intel:lookup:')).map(e => String(e.id).slice(13)))];
+      const hq = rd.filter(e => e.id === 'hunt:query');
+      if (hq.length) add(`Ran ${hq.length} Advanced hunting quer${hq.length === 1 ? 'y' : 'ies'} (${[...new Set(hq.map(e => e.d))].join(', ')}).`);
+      if (tl.length) add(`Looked up ${tl.length > 3 ? tl.length + ' indicators' : tl.map(v => /^[0-9a-f]{64}$/.test(v) ? 'a file hash' : v).join(', ')} in Threat Intelligence.`);
     }
     const mods = log.filter(e => e.op !== 'read' && e.op !== 'peek');
     const lastMod = mods.length ? Math.max(...mods.map(e => e.t)) : 0;
@@ -1659,5 +1672,8 @@
   // The job you have while doing ticket i (and what you get promoted to at the end).
   function jobAt(i) { const t = LIST[i]; return t ? CHAPTERS[t.ch - 1].job : 'Security Architect'; }
 
-  window.TICKETS = { CHAPTERS, LIST, JOBS, SIDE, sideById, sideWorld, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx };
+  // Helpers the side job packs share.
+  const H = { A, OU, SEC, U, G, C, inGroup, groupsOf, same, pcOf, pcSummary, threat, gone, freshPwd, setPwd, toolLog, klog, kfile, kread, kports, KITCHEN, SPROUT, HOUR, KH, today, DN };
+  window.TICKETS = { CHAPTERS, LIST, JOBS, SIDE, sideById, sideWorld, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx,
+    addSide, addLabel: f => LABELS.push(f), addNote: f => NOTES.push(f), H };
 })();
