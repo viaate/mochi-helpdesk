@@ -38,7 +38,7 @@
         <div class="w11-sbox">${ICONS.search}<input placeholder="Search for apps, settings, and documents" aria-label="Search" spellcheck="false" autocomplete="off"></div>
         <div class="w11-spinned">
           <div class="w11-sh"><b>Pinned</b><span class="w11-pill">All &gt;</span></div>
-          <div class="w11-grid">${apps.map(a => `<button data-app="${a.id}"><i>${a.icon}</i><span>${esc(a.short || a.title)}</span></button>`).join('')}</div>
+          <div class="w11-grid">${apps.filter(a => !a.hidden).map(a => `<button data-app="${a.id}"><i>${a.icon}</i><span>${esc(a.short || a.title)}</span></button>`).join('')}</div>
           <div class="w11-sh"><b>Recommended</b></div>
           <div class="w11-rec"></div>
         </div>
@@ -49,12 +49,14 @@
         <div class="w11-tcenter">
           <button class="w11-tb w11-startbtn" aria-label="Start" title="Start">${ICONS.start}</button>
           <button class="w11-tb w11-searchbtn" aria-label="Search" title="Search">${ICONS.search}</button>
-          ${apps.map(a => `<button class="w11-tb w11-app" data-app="${a.id}" title="${esc(a.title)}" aria-label="${esc(a.title)}">${a.icon}<em></em></button>`).join('')}
+          ${apps.map(a => `<button class="w11-tb w11-app${a.hidden ? ' w11-hidapp' : ''}" data-app="${a.id}" title="${esc(a.title)}" aria-label="${esc(a.title)}"${a.hidden ? ' hidden' : ''}>${a.icon}<em></em></button>`).join('')}
         </div>
         <div class="w11-tray"><span class="w11-ti">${ICONS.chev}</span><span class="w11-ti">${ICONS.wifi}${ICONS.vol}</span><span class="w11-clock"><b></b><small></small></span></div>
       </div>`;
     const $ = s => root.querySelector(s);
     const desk = $('.w11-desktop'), winsEl = $('.w11-windows'), startEl = $('.w11-start'), sInput = $('.w11-sbox input');
+    // Focusing a box in a window that pokes past the edge must not scroll the whole desktop sideways.
+    desk.addEventListener('scroll', () => { if (desk.scrollLeft || desk.scrollTop) { desk.scrollLeft = 0; desk.scrollTop = 0; } });
     const W = {}; // id -> { el, body, x, y, w, h, max, min, mounted }
     let z = 10, active = null, cascade = 0;
 
@@ -115,6 +117,7 @@
       root.querySelectorAll('.w11-app').forEach(b => {
         const w = W[b.dataset.app];
         b.classList.toggle('open', !!(w && w.open)); b.classList.toggle('active', !!(w && w.open && !w.min && active === b.dataset.app));
+        if (b.classList.contains('w11-hidapp')) b.hidden = !(w && w.open);
       });
     }
 
@@ -262,7 +265,7 @@
     }
     function matches(q) {
       q = q.trim().toLowerCase(); if (!q) return [];
-      return apps.filter(a => [a.title, a.short || ''].concat(a.keywords || []).some(k => k.toLowerCase().includes(q) || q.includes(k.toLowerCase()) && k.length > 2));
+      return apps.filter(a => !a.hidden || a.searchable).filter(a => [a.title, a.short || ''].concat(a.keywords || []).some(k => k.toLowerCase().includes(q) || q.includes(k.toLowerCase()) && k.length > 2));
     }
     function searchRender(q) {
       const res = root.querySelector('.w11-sresults'), pin = root.querySelector('.w11-spinned');

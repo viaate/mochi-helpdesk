@@ -1,7 +1,7 @@
 // game.js: story, saving, dialogue, menus and the computer you fix things on.
 (function () {
   'use strict';
-  const A = window.AD, TK = window.TICKETS, W = window.WORLD;
+  const A = window.AD, TK = window.TICKETS, W = window.WORLD, SEC = window.SEC;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -17,7 +17,7 @@
     const doIt = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked: keep playing */ } };
     clearTimeout(saveT); if (now) doIt(); else saveT = setTimeout(doIt, 400);
   }
-  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, talks: {} }; }
+  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, final: false, job: null, walk: null, call: null, answers: null, shifts: 0, seenApps: [], talks: {} }; }
 
   // ---------------- sound ----------------
   let AC = null;
@@ -53,7 +53,13 @@
     { id: 'dumpling', name: 'Dumpling', where: 'the office', spec: { species: 'panda', shirt: '#b8a4ff', acc: 'glasses' }, x: 3, y: 4, dir: 'down',
       chat: ['Paperwork is my cardio.', 'If you need a stapler, I have nine.'] },
     { id: 'marsha', name: 'Marsha', where: 'the office', spec: { species: 'sheep', shirt: '#ff9cc2', acc: 'flower' }, x: 15, y: 4, dir: 'down',
-      chat: ['Mochi Co. started as one tiny mochi cart, you know. Now look at us!', 'Do take your breaks, dear. The break room has snacks.'] },
+      chat: ['Mochi Co. started as one tiny mochi cart, you know. Now look at us!', 'Do take your breaks, dear. The break room has snacks.'], show: () => !walkOn() },
+    { id: 'jelly', name: 'Jelly', where: 'the office', spec: { species: 'bear', fur: '#f7c6db', shirt: '#ffd77a', acc: 'bow' }, x: 12, y: 4, dir: 'down',
+      chat: ['Debits on the left, credits on the right, snacks in the middle.', 'I hover over every link now before I click. Every. Single. One.'], show: () => S.ti >= TK.idx('t16') },
+    { id: 'hazel', name: 'Hazel', where: 'the cafe lobby', spec: { species: 'hedgehog', shirt: '#86dcb8', apron: true }, x: 16, y: 14, dir: 'down',
+      chat: ['One matcha latte, extra foam, coming right up!', 'I\'m a little prickly before my first coffee. Literally.'] },
+    { id: 'saffron', name: 'Saffron', where: 'the SOC (through the IT room)', spec: { species: 'cat', fur: '#6a5f72', shirt: '#8fc9ff', acc: 'headset', accC: '#ffd77a', outfit: 'hoodie' }, x: 34, y: 5, dir: 'down',
+      chat: ['Logs don\'t lie. People do. Logs just sit there being honest.', 'Night shift tip: the attackers\' 3 AM is our 3 AM too. Keep snacks.', 'Every alert is a tiny mystery. Some are just a printer being dramatic.'], show: () => socOpen() },
     { id: 'sprout', name: 'Sprout', where: 'the office', spec: { species: 'hamster', shirt: '#86dcb8' }, x: 8, y: 4, dir: 'down',
       chat: ['I took 40 photos of cupcakes today. My camera is sticky.', 'Intern solidarity! *tiny fist bump*'] },
     { id: 'waffles', name: 'Waffles', where: 'the break room', spec: { species: 'duck', shirt: '#7fb8ff', acc: 'cap', capC: '#ffd77a' }, x: 29, y: 16, dir: 'left',
@@ -66,6 +72,21 @@
   const npc = id => W.npcs.find(n => n.id === id);
   const doneId = id => !!(S && S.done[id]);
   const cur = () => TK.LIST[S.ti];
+  const kindOf = t => (t && t.kind) || 'dc';
+  const walkOn = () => { if (!S) return false; const t = cur(); return !!(t && t.kind === 'walk' && S.phase === 'active' && S.walk); };
+  const socOpen = () => !!S && (S.ti >= TK.idx('t19') || S.final);
+  const npcName = id => (NPCS.find(n => n.id === id) || { name: 'Kiwi' }).name;
+  // Coworker PCs you can sit at, and where they are in the office.
+  const PCS = {
+    'BAKERY-PC-01': { furn: 'counter-biscuit', item: 17, spark: { x: 8.5, y: 16 } },
+    'OFFICE-PC-02': { furn: 'desk-sprout', item: 3, spark: { x: 6.5, y: 5 } },
+  };
+  const PC_AT = Object.fromEntries(Object.entries(PCS).map(([m, p]) => [p.furn, m]));
+  // A stable shuffle, so answer buttons don't always put the right one first (and don't jump around between looks).
+  function shuffled(list, seed) {
+    const a = list.map((x, i) => ({ x, k: Math.sin((seed || 1) * 97.13 + i * 12.9898) * 43758.5453 % 1 }));
+    return a.sort((p, q) => p.k - q.k).map(p => p.x);
+  }
 
   const THINGS = {
     'desk-kiwi': 'Kiwi\'s desk. The mug says WORLD\'S OKAYEST SYSADMIN.',
@@ -93,10 +114,16 @@
     table: 'A tiny table with a treat on it. Someone will be back for that.',
     coffee: 'The coffee machine purrs. You make a tiny latte with a heart in the foam.',
     vending: 'Mochi bites, rice crackers and something called a "Byte Bar".',
+    phone: 'The IT phone. It\'s pink, and it plays a little tune when it rings.',
+    'soc-desk': 'Saffron\'s desk. Two screens of graphs and a mug that says "I READ LOGS FOR FUN".',
+    'soc-desk2': 'A spare SOC desk. The screens show sign-ins from all over the world, blinking like stars.',
+    'shelf-soc': 'Books: "The Cuckoo\'s Egg", "Blue Team Field Manual", "Cozy Threat Hunting".',
+    'sofa-soc': 'A squishy blue sofa for 3 AM thinking.',
   };
   const DECOR_TEXT = { window: 'Outside, snowflakes drift past. Cozy.', clock: 'It\'s ticket o\'clock.', board: 'The whiteboard says: TODO: be kind, label cables, back up the server \u2661',
     sign: '"IT \u2661" Have you tried turning it off and on again?', poster: 'A cupcake poster: "Sprinkle kindness!"', logo: 'Mochi Co.: three little mochi in a row.',
-    menu: 'Today\'s specials: strawberry daifuku, matcha latte, honey toast.', shelfjars: 'Jars of sprinkles, sugar, matcha and... mystery.' };
+    menu: 'Today\'s specials: strawberry daifuku, matcha latte, honey toast.', shelfjars: 'Jars of sprinkles, sugar, matcha and... mystery.',
+    screens: 'The SOC video wall: sign-ins on a map, and a line chart of alerts. A little red dot blinks. Someone is always trying something.' };
 
   // ---------------- dialogue ----------------
   const D = { open: false, queue: [], typing: false, full: '', shown: 0, timer: 0, done: null, choices: null };
@@ -173,57 +200,76 @@
     return cv;
   }
 
-  // ---------------- level ----------------
-  const LEVELS = ['Intern Sprout', 'Help Desk Bean', 'Ticket Tamer', 'Directory Darling', 'Sysadmin Sweetie', 'IT Legend'];
-  const level = xp => Math.min(LEVELS.length - 1, Math.floor(xp / 300));
+  // ---------------- level and job ----------------
+  const LV = 500;
+  const level = xp => 1 + Math.floor(xp / LV);
+  const jobNow = () => S.job || TK.jobAt(Math.min(S.ti, TK.LIST.length - 1));
   function hud() {
     if (!S) return;
-    const t = cur();
+    const t = cur(), kind = kindOf(t);
     let ch = '', text = '';
     if (t) {
       const c = TK.CHAPTERS[t.ch - 1];
       ch = `Chapter ${c.n}: ${c.name}`;
-      const n = NPCS.find(n => n.id === t.npc);
-      text = S.phase === 'todo' ? `Talk to ${n.name} in ${n.where}` : `Ticket #${t.num}: fix it at your computer in the IT room`;
-    } else if (!S.grad) { ch = 'All tickets done!'; text = 'Kiwi wants to see you in the IT room'; }
-    else { ch = 'Free play'; text = 'Practice server at your desk. Replay tickets from the menu.'; }
+      if (kind === 'call') text = S.phase === 'todo' ? 'The IT phone is ringing! It\'s right next to your desk.' : 'Look it up on your computer, then pick up the phone again.';
+      else if (S.phase === 'todo') { const n = NPCS.find(n => n.id === t.npc); text = `Talk to ${n.name} in ${n.where}`; }
+      else if (kind === 'pc') text = `Ticket #${t.num}: fix ${t.machine}, ${t.where}`;
+      else if (kind === 'walk') { const f = S.walk ? S.walk.found.length : 0, n = t.spots.length; text = f >= n ? `All ${n} risks fixed! Go tell Kiwi in the IT room.` : `Security walk: ${f} of ${n} risks fixed. Look closely everywhere!`; }
+      else text = `Ticket #${t.num}: fix it at your computer in the IT room`;
+    } else if (!S.final) { ch = 'All tickets done!'; text = 'Kiwi wants to see you in the IT room'; }
+    else { ch = 'Free play'; text = 'Start a shift from the menu (Esc) for bonus tickets, or practice at your desk.'; }
     $('#q-ch').textContent = ch; $('#q-text').textContent = text;
     $('#guide-btn').hidden = !(t && S.phase === 'active');
     const lv = level(S.xp);
-    $('#lvl-name').textContent = `${S.player.name} \u00b7 ${LEVELS[lv]}`;
-    $('#xp-bar').style.width = (lv === LEVELS.length - 1 ? 100 : (S.xp % 300) / 3) + '%';
-    $('#xp-num').textContent = S.xp + ' XP';
+    $('#lvl-name').textContent = `${S.player.name} · ${jobNow()}`;
+    $('#xp-bar').style.width = ((S.xp % LV) / LV * 100) + '%';
+    $('#xp-num').textContent = `Lv ${lv} · ${S.xp} XP`;
     // bubbles and sparkles in the world
+    const walkDone = kind === 'walk' && S.walk && S.walk.found.length >= t.spots.length;
     for (const n of W.npcs) {
       n.visible = !n.show || n.show();
       n.bubble = null;
-      if (t && n.id === t.npc) n.bubble = S.phase === 'todo' ? '!' : '...';
-      if (!t && !S.grad && n.id === 'kiwi') n.bubble = '!';
+      if (t && n.id === t.npc && kind !== 'walk') n.bubble = S.phase === 'todo' ? '!' : '...';
+      if (t && kind === 'walk' && n.id === 'kiwi') n.bubble = S.phase === 'todo' || walkDone ? '!' : '...';
+      if (!t && !S.final && n.id === 'kiwi') n.bubble = '!';
     }
-    W.props = doneId('t8') ? [{ k: 'postcard', x: 29, y: 16, visible: true, solid: true, id: 'postcard' }] : [];
-    W.sparkle = t && S.phase === 'active' ? { x: 24, y: 5 } : null;
-    W.glowPc = !!(t && S.phase === 'active');
+    const props = doneId('t8') ? [{ k: 'postcard', x: 29, y: 16, visible: true, solid: true, id: 'postcard' }] : [];
+    if (walkOn()) for (const s of t.spots) if (!S.walk.found.includes(s.id)) props.push(Object.assign({}, s.prop, { id: 'spot:' + s.id, visible: true, solid: true }));
+    if (!socOpen()) for (const y of [6, 7]) props.push({ k: 'gate', x: 31, y, visible: true, solid: true, id: 'gate' });
+    W.props = props;
+    const active = t && S.phase === 'active';
+    const callWaiting = kind === 'call' && (S.phase === 'todo' || (S.call && !S.call.done));
+    W.sparkle = callWaiting ? { x: 25.5, y: 5 } : active && kind === 'dc' ? { x: 24, y: 5 } : active && kind === 'pc' ? PCS[t.machine].spark : null;
+    W.glowPc = active && kind === 'dc' ? true : active && kind === 'pc' ? { id: PCS[t.machine].furn, item: PCS[t.machine].item } : false;
+    W.ringing = kind === 'call' && S.phase === 'todo';
   }
+  // the phone rings a little tune every few seconds until you answer
+  setInterval(() => { if (S && W.ringing && !blocking()) [880, 988, 880, 988].forEach((f, i) => beep(f, 0.07, 'triangle', 0.035, i * 0.11)); }, 2600);
 
   // ---------------- talking ----------------
   function faceTo(n) { const p = W.player; n.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[p.dir]; clearTimeout(n._t); n._t = setTimeout(() => { n.dir = n.home; }, 4000); }
+  function takeTicket(t, after) {
+    SFX.open(); toast(`Ticket #${t.num} added: ${t.title}`);
+    S.phase = 'active'; S.world = TK.worldFor(S.ti); S.start = Date.now(); S.answers = null;
+    if (t.kind === 'walk') S.walk = { found: [], wrong: 0, hints: 0 };
+    save(true); hud();
+    showLesson(t, after);
+  }
   function talk(n) {
     faceTo(n);
-    const t = cur();
+    const t = cur(), kind = kindOf(t);
     const who = n.name;
     if (!S.intro && n.id === 'kiwi') return intro();
+    if (t && kind === 'walk' && n.id === 'kiwi') return walkTalk(t, n);
     if (t && t.npc === n.id) {
       if (S.phase === 'todo') {
-        return say(t.intro.map(x => ({ who, text: x })), () => {
-          SFX.open(); toast(`Ticket #${t.num} added: ${t.title}`);
-          S.phase = 'active'; S.world = TK.worldFor(S.ti); S.start = Date.now(); save(true); hud();
-          showLesson(t, S.ti === 0 ? () => say(['Tip: your computer is the pink one in the IT room, next to Kiwi\'s desk. Fix the ticket there!']) : null);
-        });
+        return say(t.intro.map(x => ({ who, text: x })), () => takeTicket(t, S.ti === 0 ? () => say(['Tip: your computer is the pink one in the IT room, next to Kiwi\'s desk. Fix the ticket there!']) : null));
       }
+      if (kind === 'pc') return say(t.waiting.map(x => ({ who, text: x })).concat([{ who, text: `Want to use ${t.machine} now?`, choices: [{ label: 'Use the PC', then: () => useComputer(t.machine) }, { label: 'Not yet' }] }]));
       const extra = n.id === 'kiwi' ? [{ who, text: 'Want to see the lesson again?', choices: [{ label: 'Yes please', then: () => showLesson(t) }, { label: 'No, I\'ve got this' }] }] : [];
       return say(t.waiting.map(x => ({ who, text: x })).concat(extra));
     }
-    if (n.id === 'kiwi' && !t && !S.grad) return graduate();
+    if (n.id === 'kiwi' && !t && !S.final) return finale();
     if (n.id === 'kiwi' && t && S.phase === 'active') return say([{ who, text: 'Stuck? That\'s normal. Want to see the lesson again?', choices: [{ label: 'Yes please', then: () => showLesson(t) }, { label: 'No thanks' }] }]);
     const lines = n.chat;
     S.talks[n.id] = ((S.talks[n.id] || 0) + 1);
@@ -234,45 +280,145 @@
   }
   function intro() {
     const k = npc('kiwi'); if (k) { W.player.dir = 'up'; k.dir = 'down'; }
-    const ctl = isTouch ? 'Walk with the pad. Press A to talk and B to scurry. The \u2630 button opens the menu.' : 'Walk with the arrow keys or WASD. Space (or Z) talks. Hold Shift to scurry. Esc opens the menu.';
+    const ctl = isTouch ? 'Walk with the pad. Press A to talk and B to scurry. The ☰ button opens the menu.' : 'Walk with the arrow keys or WASD. Space (or Z) talks. Hold Shift to scurry. Esc opens the menu.';
     say(['Hoo! You must be {name}, our new IT intern! I\'m Kiwi, the IT Lead.',
       'Welcome to Mochi Co.! We make the cutest desserts in town, and you keep our computers happy.',
       'Everyone here signs in with an account on DC01, our domain controller. That\'s the server humming in the corner.',
       'When something breaks, coworkers come to us. Anyone with a ! over their head needs help. Talk to them to get a ticket.',
       'Then fix it at your computer: the pink one, right here. I\'ll teach you each new thing the first time.',
       'When you\'re done, resolve the ticket. My grader checks the server itself, so no guessing!',
+      'Do great work and you\'ll get promoted: help desk, desktop support, security analyst, the SOC... all real IT jobs!',
       ctl,
-      'Oh! I think Bun in the kitchen is already having trouble. Go say hi! The kitchen is down through the lobby, on the left.'].map(x => ({ who: 'Kiwi', text: x })), () => { S.intro = true; save(true); hud(); });
+      'Oh! I think Bun in the kitchen is already having trouble. Go say hi! The kitchen is down through the lobby, on the left.'].map(x => ({ who: 'Kiwi', text: x })), () => { S.intro = true; S.job = TK.jobAt(0); save(true); hud(); });
   }
-  function graduate() {
-    say(['Hoo hoo! {name}, you finished every ticket in the queue!', 'Lockouts, passwords, new hires, goodbyes, security checks, lost laptops... you did it all.',
-      'You\'re officially Mochi Co.\'s Help Desk Tech. I\'m so proud I could molt.', 'Your computer still has the practice server, and you can replay any ticket from the menu. Keep practicing!']
-      .map(x => ({ who: 'Kiwi', text: x })), () => { S.grad = true; SFX.win(); save(true); hud(); toast('Sticker earned: Help Desk Hero!'); });
+  // The very end: every chapter done.
+  function finale() {
+    say(['Hoo hoo hoo! {name}, look at you. You finished EVERY ticket in the queue.',
+      'Lockouts and new hires. Malware on the kitchen PC. Phishing, a scam call, a password spray, a rogue admin, Group Policy... and you beat ransomware.',
+      'You started as our intern. Now you know how the whole thing fits together, and how to make it safer.',
+      'So Marsha and I have a little surprise. Mochi Co. needs a Security Engineer: someone who designs the defenses so the next attack fails.',
+      'Want more practice? Open the menu and start a shift: random tickets from the whole game, for bonus XP. Hoo!']
+      .map(x => ({ who: 'Kiwi', text: x })), () => {
+      S.final = true; S.grad = true; save(true);
+      promote('Security Engineer', () => toast('Sticker earned: Mochi Co. Legend!'));
+    });
+  }
+  // A promotion card: what the job is, what you'd use, and the real certifications people get for it.
+  function promote(job, after) {
+    const J = TK.JOBS[job]; if (!J) { if (after) after(); return; }
+    S.job = job; save(true); hud(); SFX.win();
+    const m = modal(`<div class="promo"><p class="kick">Promotion!</p><h2>You're now a<br>${esc(job)}</h2>
+      <p class="pdoes">${esc(J.does)}</p>
+      <dl class="pdl"><div><dt>Tools you'll use</dt><dd>${esc(J.tools)}</dd></div><div><dt>Real certifications for this job</dt><dd>${esc(J.certs)}</dd></div></dl>
+      <p class="muted small">This is a real job. Search the title on a job site to see what people do (and earn) near you. The wiki on your PC has a careers page too.</p>
+      <div class="row end"><button class="pri" data-close autofocus>Let's go! ♡</button></div></div>`, 'wide promo-m', after);
+    confetti(m);
+  }
+  // Promotions you haven't seen yet (also for saves from before jobs existed).
+  function checkJob(after) {
+    if (!S || S.ti >= TK.LIST.length) { if (after) after(); return; }
+    const nj = TK.jobAt(S.ti);
+    if (S.job === nj) { if (after) after(); return; }
+    if (!S.job && S.ti > 0) {
+      return say([{ who: 'Kiwi', text: 'Hoo! {name}! Mochi Co. is growing, and so are you. There are new tickets: chapters 5 to 9, all the way up to real security work.' },
+        { who: 'Kiwi', text: 'New jobs mean new tools: Task Manager, Windows Security, Event Viewer, the firewall, Group Policy... I\'ll teach you each one.' }], () => promote(nj, after));
+    }
+    promote(nj, after);
   }
   function interact() {
     const f = W.facing();
     if (!f) return;
     if (f.npc) return talk(f.npc);
-    if (f.prop && f.prop.id === 'postcard') return say(['A postcard from Waffles: "The seaside is waffley nice! Come visit. Quack!"']);
+    if (f.prop) {
+      if (f.prop.id === 'postcard') return say(['A postcard from Waffles: "The seaside is waffley nice! Come visit. Quack!"']);
+      if (f.prop.id === 'gate') return say(['The SOC: the Security Operations Center. A sign on the rope says "Authorized staff only ♡". (It opens in chapter 7.)']);
+      if (String(f.prop.id).startsWith('spot:')) return walkSpot(cur().spots.find(s => 'spot:' + s.id === f.prop.id));
+    }
     if (f.furn) {
-      if (f.furn.id === 'mydesk') return useComputer();
+      if (f.furn.id === 'mydesk') return useComputer('DC01');
+      if (f.furn.id === 'phone') return answerPhone();
+      const m = PC_AT[f.furn.id], t = cur();
+      if (m && t && t.kind === 'pc' && t.machine === m && S.phase === 'active') return useComputer(m);
       return say([THINGS[f.furn.id] || 'Nothing special here.']);
     }
     if (f.decor) return say([DECOR_TEXT[f.decor.k] || '...']);
     if (f.door) return say(['It\'s chilly outside. Tickets first, then mochi!']);
   }
-  function useComputer() {
-    const t = cur();
+  function useComputer(machine) {
+    const t = cur(), kind = kindOf(t);
+    machine = machine || 'DC01';
     SFX.open();
-    if (t && S.phase === 'active') return openConsole({ mode: 'ticket', t });
+    if (t && S.phase === 'active' && kind !== 'walk') {
+      if (kind === 'pc' && machine === 'DC01') return say([{ who: '', text: `This ticket gets fixed on ${t.machine}: ${t.where}. Go sit there!`, choices: [{ label: 'On my way' }, { label: 'Open DC01 anyway', then: () => openConsole({ mode: 'ticket', t, machine: 'DC01' }) }] }]);
+      return openConsole({ mode: 'ticket', t, machine });
+    }
+    if (machine !== 'DC01') return say(['Someone else\'s PC. Better not touch it without a ticket!']);
     if (!S.sandbox) S.sandbox = TK.sandbox();
-    openConsole({ mode: 'sandbox' });
-    if (t) toast(`No ticket open yet. Talk to ${NPCS.find(n => n.id === t.npc).name} first. This is the practice server.`);
+    openConsole({ mode: 'sandbox', machine: 'DC01' });
+    if (t && S.phase === 'todo' && kind !== 'call') toast(`No ticket open yet. Talk to ${npcName(t.npc)} first. This is the practice server.`);
+  }
+
+  // ---------------- the phone (scam calls and emergencies) ----------------
+  function answerPhone() {
+    const t = cur();
+    if (!t || t.kind !== 'call' || (S.call && S.call.done)) return say([THINGS.phone, 'It\'s quiet right now. Phew.']);
+    if (S.phase === 'todo') {
+      SFX.open(); toast(`Ticket #${t.num} added: ${t.title}`);
+      S.phase = 'active'; S.world = TK.worldFor(S.ti); S.start = Date.now(); S.call = { step: 0, wrong: 0, wrongFirst: false, done: false };
+      save(true); hud();
+      return say(t.intro.map(x => ({ who: '', text: x })).concat([{ who: 'You', text: 'Mochi Co. IT, this is {name}!' }]), callStep);
+    }
+    say([{ who: 'You', text: 'Hi, it\'s {name} from IT again.' }], callStep);
+  }
+  function callStep() {
+    const t = cur(), st = t.steps[S.call.step];
+    if (!st) return endCall();
+    say([{ who: st.who, text: st.text, choices: shuffled(st.opts, t.num + S.call.step).map(o => ({ label: o.label, then: () => pickCall(o) })) }]);
+  }
+  function pickCall(o) {
+    const t = cur();
+    if (o.leave) { save(true); hud(); return say([{ who: 'You', text: 'I\'ll call you right back!' }, { who: '', text: o.reply }]); }
+    if (!o.ok) {
+      S.call.wrong++; if (S.call.step === 0) S.call.wrongFirst = true; SFX.bad(); save();
+      return say([{ who: 'Kiwi (whispering)', text: o.why + ' Try again!' }], callStep);
+    }
+    SFX.ok(); const who = t.steps[S.call.step].who; S.call.step++; save();
+    say(o.reply ? [{ who, text: o.reply }] : [], callStep);
+  }
+  function endCall() {
+    const t = cur();
+    S.call.done = true; save(true); hud();
+    const r = TK.grade(t, S.world, { start: S.start, call: S.call });
+    showLesson(t, () => worldResult(t, r));
+  }
+
+  // ---------------- the security walk ----------------
+  function walkSpot(s) {
+    const t = cur(); if (!s || !walkOn()) return;
+    say([{ who: '', text: s.text, choices: shuffled(s.opts, t.num + s.id.length).map(o => ({ label: o.label, then: () => {
+      if (!o.ok) { S.walk.wrong++; SFX.bad(); save(); return say([{ who: 'Kiwi (on the walkie-talkie)', text: o.why }], () => walkSpot(s)); }
+      S.walk.found.push(s.id); SFX.ok(); save(true); hud();
+      const n = S.walk.found.length, tot = t.spots.length;
+      say([{ who: '', text: o.done }], () => toast(n >= tot ? `All ${tot} fixed! Go tell Kiwi.` : `Security walk: ${n} of ${tot} fixed`));
+    } })) }]);
+  }
+  function walkTalk(t, n) {
+    const who = n.name;
+    if (S.phase === 'todo') return say(t.intro.map(x => ({ who, text: x })), () => takeTicket(t));
+    const left = t.spots.filter(s => !S.walk.found.includes(s.id));
+    if (!left.length) return say([{ who, text: 'Back already? Let me check my list...' }], () => worldResult(t, TK.grade(t, S.world, { start: S.start, walk: S.walk })));
+    say([{ who, text: `${S.walk.found.length} of ${t.spots.length} so far. Hoo! Want a hint? (Costs the "no hints" star.)`, choices: [
+      { label: 'Yes, a hint please', then: () => { S.walk.hints++; save(); say([{ who, text: `Try the ${left[0].area}. Look at things people leave lying around.` }]); } },
+      { label: 'No, I\'ll keep looking' }] }]);
   }
 
   // ---------------- guides (the pop-up and the IT Wiki on the PC share these) ----------------
   const isCode = c => /^(\$|[A-Z][a-z]+-[A-Z])/.test(c);
-  function codeBlock(lines) { return `<div class="code"><pre>${esc(lines.join('\n'))}</pre><button class="copy" type="button">Copy</button></div>`; }
+  // paste: adds a "Paste in PowerShell" button (on the PC's wiki), which puts the line at the prompt for you.
+  function codeBlock(lines, paste) {
+    const one = lines.length === 1 && isCode(lines[0]);
+    return `<div class="code"><pre>${esc(lines.join('\n'))}</pre><button class="copy" type="button">Copy</button>${paste && one ? '<button class="topsh" type="button">Paste in PowerShell</button>' : ''}</div>`;
+  }
   function ticketBox(t) {
     return `<div class="tbox"><p class="tfrom"><b>Ticket #${t.num}</b> from ${esc(t.from)}</p><p class="tbody">"${esc(t.body)}"</p>
       <p class="tneed">What's needed</p><ul>${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
@@ -282,8 +428,8 @@
     const checkCode = L.check.filter(isCode), checkText = L.check.filter(c => !isCode(c));
     return `${L.why.map(p => `<p>${esc(p)}</p>`).join('')}
       <dl class="words">${L.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
-      <div class="ways"><section><h3>The clicky way (AD Users and Computers)</h3><ol>${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
-      <section><h3>The typey way (PowerShell)</h3>${codeBlock(L.ps)}</section></div>
+      <div class="ways${L.ps.length ? '' : ' one'}"><section><h3>${t.kind === 'walk' || t.kind === 'call' ? 'What to do' : `The clicky way (${esc(L.guiLabel || 'AD Users and Computers')})`}</h3><ol>${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
+      ${L.ps.length ? `<section><h3>The typey way (PowerShell)</h3>${codeBlock(L.ps)}</section>` : ''}</div>
       <section class="checkit"><h3>Check your work</h3>${checkCode.length ? codeBlock(checkCode) : ''}${checkText.map(p => `<p>${esc(p)}</p>`).join('')}</section>
       ${L.note ? `<p class="note">\u2661 ${esc(L.note)}</p>` : ''}`;
   }
@@ -291,71 +437,153 @@
     const m = modal(`<div class="lesson">
       <div class="lhead"><span class="kiwi"></span><div><p class="kick">Kiwi's guide \u00b7 Ticket #${t.num}</p><h2>${esc(t.lesson.title)}</h2></div></div>
       ${ticketBox(t)}${lessonBody(t)}
-      <p class="muted small">This guide is also on your computer: open <b>Mochi IT Wiki</b> from the desktop or the Start menu. Press <b>L</b> or the Guide button any time to see it again.</p>
+      <p class="muted small">${t.kind === 'call' ? 'Kiwi\'s guide for this kind of call. It\'s on the IT Wiki too.' : 'This guide is also on your computer: open <b>Mochi IT Wiki</b> from the desktop or the Start menu. Press <b>L</b> or the Guide button any time to see it again.'}</p>
       <div class="row end"><button class="pri" data-close autofocus>Got it!</button></div></div>`, 'wide', after);
     m.querySelector('.kiwi').appendChild(spriteImg(NPCS[0].spec, 'down', 3));
   }
   document.addEventListener('click', e => {
+    const ps = e.target.closest('.topsh');
+    if (ps) { pasteToPs(ps.parentElement.querySelector('pre').textContent); return; }
     const b = e.target.closest('.copy'); if (!b) return;
     const txt = b.previousElementSibling.textContent;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1400); }, () => { b.textContent = 'Select it'; });
   });
 
   // ---------------- the computer: a Windows 11 / Server 2025 desktop ----------------
-  const CON = { open: false, mode: null, t: null, aduc: null, ps: null, desk: null, practice: null, busy: false, pending: null, hist: [], hi: 0, psFresh: true, draft: null };
-  const conWorld = () => CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox;
+  // DC01 is the server in the IT room. Each coworker PC you sit at (BAKERY-PC-01...) gets its own desktop and apps.
+  const CON = { open: false, mode: null, t: null, machine: 'DC01', desks: {}, appIds: {}, desk: null, aduc: null, ps: null, practice: null, busy: false, pending: null,
+    hist: [], hi: 0, psFresh: true, inst: {}, wikiEls: {}, lastInput: null, ans: null };
+  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; return w && !w.sec ? SEC.ensure(w) : w; };
+  const conStart = () => CON.mode === 'practice' ? CON.practice.start : S.start;
+  // Redraw every open app on this PC (after PowerShell or another app changed something).
+  function renderApps(except) {
+    if (CON.machine === 'DC01' && CON.aduc && except !== 'aduc') CON.aduc.render();
+    for (const [k, api] of Object.entries(CON.inst)) {
+      const [m, id] = k.split('|');
+      if (m === CON.machine && id !== except && api && api.render) { try { api.render(); } catch (e) { console.error(e); } }
+    }
+  }
+  function closeAppDialogs() {
+    if (CON.aduc) CON.aduc.closeDialogs();
+    for (const api of Object.values(CON.inst)) if (api && api.closeDialogs) { try { api.closeDialogs(); } catch (e) { console.error(e); } }
+  }
   const onChanged = () => { if (CON.mode !== 'practice') save(); };
   const ADMIN_PROMPT = 'PS C:\\Users\\Administrator> ';
-  const APPS = () => [
-    { id: 'aduc', title: 'Active Directory Users and Computers', icon: window.DESK.ICONS.aduc, desktop: true, size: [0.84, 0.84], kind: 'System',
-      keywords: ['active directory', 'aduc', 'dsa.msc', 'dsa', 'users and computers', 'ad users', 'directory'],
-      mount: (el, d) => { CON.aduc = window.ADUC.mount(el, { world: conWorld, changed: onChanged, layer: d.layer, popup: box => d.own('aduc', box), close: () => d.close('aduc'), help: () => d.open('wiki', 'aduc') }); },
-      onOpen: () => CON.aduc && CON.aduc.render(), onClose: () => CON.aduc && CON.aduc.closeDialogs() },
-    { id: 'ps', title: 'Windows PowerShell', icon: window.DESK.ICONS.ps, desktop: true, size: [0.74, 0.72], kind: 'App',
-      keywords: ['powershell', 'ps', 'terminal', 'shell', 'cmd', 'command'],
-      mount: mountTerm, onOpen: termOpen, onFocus: () => setTimeout(() => { const i = $('#tin'); if (i && !window.getSelection().toString()) i.focus(); }, 20),
-      onClose: () => { CON.psFresh = true; } },
-    { id: 'wiki', title: 'Mochi IT Wiki', icon: window.DESK.ICONS.wiki, desktop: true, size: [0.8, 0.88], kind: 'Website',
-      keywords: ['wiki', 'docs', 'documentation', 'help', 'guide', 'kb', 'knowledge', 'cheat', 'manual', 'lesson'],
-      mount: mountWiki, onOpen: arg => wikiGo(arg || (CON.t ? 'ticket' : 'home')) },
-  ];
+  const DC_EXTRA = ['portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'explorer'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
+  // New tools appear on DC01's desktop as the story reaches them. (Start search always finds them, like on a real server.)
+  const UNLOCK = { portal: 't16', eventvwr: 't19', wf: 't19', gpmc: 't22', gpme: 't22', explorer: 't25' };
+  const reach = () => S.final ? TK.LIST.length : Math.max(S.ti, CON.t ? TK.LIST.indexOf(CON.t) : 0);
+  const unlocked = id => !UNLOCK[id] || reach() >= TK.idx(UNLOCK[id]);
+  const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
+  function extraApp(id, machine) {
+    const x = window.APPS_EXTRA[id], key = machine + '|' + id;
+    return { id, title: x.title, short: x.short, icon: x.icon, size: x.size || [0.8, 0.8], kind: x.kind || 'App', keywords: x.keywords || [], desktop: machine !== 'DC01' ? !x.hidden : x.desktop !== false, hidden: !!x.hidden, searchable: x.searchable,
+      mount: (el, d) => {
+        CON.inst[key] = x.mount(el, { world: conWorld, changed: () => { onChanged(); renderApps(id); }, layer: d.layer, popup: box => d.own(id, box), close: () => d.close(id),
+          open: (a, arg) => d.open(a, arg), help: page => d.open('wiki', page || 'tools'), machine, pc: () => conWorld().pcs[machine], toast });
+      },
+      onOpen: arg => { const api = CON.inst[key]; if (api && api.onOpen) api.onOpen(arg); },
+      onClose: () => { const api = CON.inst[key]; if (api && api.closeDialogs) api.closeDialogs(); } };
+  }
+  const wikiApp = () => ({ id: 'wiki', title: 'Mochi IT Wiki', icon: window.DESK.ICONS.wiki, desktop: true, size: [0.8, 0.88], kind: 'Website',
+    keywords: ['wiki', 'docs', 'documentation', 'help', 'guide', 'kb', 'knowledge', 'cheat', 'manual', 'lesson', 'careers'],
+    mount: mountWiki, onOpen: arg => { WIKI.el = CON.wikiEls[CON.machine] || WIKI.el; wikiGo(arg || (CON.t ? 'ticket' : 'home')); } });
+  function APPS(machine) {
+    const ex = ids => ids.filter(hasApp).map(id => extraApp(id, machine));
+    if (machine !== 'DC01') return ex(PC_EXTRA).concat([wikiApp()]);
+    return [
+      { id: 'aduc', title: 'Active Directory Users and Computers', icon: window.DESK.ICONS.aduc, desktop: true, size: [0.84, 0.84], kind: 'System',
+        keywords: ['active directory', 'aduc', 'dsa.msc', 'dsa', 'users and computers', 'ad users', 'directory'],
+        mount: (el, d) => { CON.aduc = window.ADUC.mount(el, { world: conWorld, changed: () => { onChanged(); renderApps('aduc'); }, layer: d.layer, popup: box => d.own('aduc', box), close: () => d.close('aduc'), help: () => d.open('wiki', 'aduc') }); },
+        onOpen: () => CON.aduc && CON.aduc.render(), onClose: () => CON.aduc && CON.aduc.closeDialogs() },
+      { id: 'ps', title: 'Windows PowerShell', icon: window.DESK.ICONS.ps, desktop: true, size: [0.74, 0.72], kind: 'App',
+        keywords: ['powershell', 'ps', 'terminal', 'shell', 'cmd', 'command'],
+        mount: mountTerm, onOpen: termOpen, onFocus: () => setTimeout(() => { const i = $('#tin'); if (i && !window.getSelection().toString()) i.focus(); }, 20),
+        onClose: () => { CON.psFresh = true; } },
+      wikiApp(),
+    ].concat(ex(DC_EXTRA));
+  }
+  function recFor(machine) {
+    const t = CON.t, rec = t ? [{ app: 'wiki', arg: 'ticket', title: `Ticket #${t.num} guide`, sub: t.lesson.title }] : [];
+    if (machine !== 'DC01') return rec.concat([{ app: 'wiki', arg: 'tools', title: 'Tools guide', sub: 'Mochi IT Wiki' }]);
+    return rec.concat([{ app: 'wiki', arg: 'cmdlets', title: 'PowerShell cheat sheet', sub: 'Mochi IT Wiki' }, { app: 'wiki', arg: 'tools', title: 'Tools guide', sub: 'Mochi IT Wiki' }]);
+  }
+  function showDesk(machine) {
+    CON.machine = machine;
+    let d = CON.desks[machine];
+    if (!d) {
+      let root = machine === 'DC01' ? $('#console .w11-root') : null;
+      if (!root) { root = document.createElement('div'); root.className = 'w11-root'; $('#console .screen').insertBefore(root, $('#console aside.sticky')); }
+      root.dataset.m = machine;
+      const apps = APPS(machine); CON.appIds[machine] = apps.map(a => a.id);
+      const user = machine === 'DC01' ? 'MOCHI\\Administrator' : 'MOCHI\\' + ((conWorld().pcs[machine] || {}).user || 'user');
+      d = CON.desks[machine] = { root, api: window.DESK.mount(root, { apps, user, onSignOut: () => closeConsole(), recommended: () => recFor(machine) }) };
+      // Tools that aren't pinned stay off the taskbar until they're open, like a real taskbar.
+      if (machine === 'DC01') root.querySelectorAll('.w11-tb.w11-app').forEach(b => { if (DC_EXTRA.includes(b.dataset.app)) { b.classList.add('w11-hidapp'); b.hidden = true; } });
+    }
+    // One screen at a time (the DC01 root may still be an empty placeholder).
+    document.querySelectorAll('#console .screen > .w11-root').forEach(r => { r.hidden = r !== d.root; });
+    CON.desk = d.api;
+    WIKI.el = CON.wikiEls[machine] || null;
+    $('#console .bezel .brand').textContent = `mochi\u2661book \u00b7 ${machine}`;
+  }
+  function syncUnlocks() {
+    const d = CON.desks.DC01; if (!d) return;
+    for (const id of DC_EXTRA) d.root.querySelectorAll(`.w11-dicon[data-app="${id}"], .w11-grid [data-app="${id}"]`).forEach(el => { el.hidden = !unlocked(id); });
+    if (CON.machine !== 'DC01') return;
+    const seen = S.seenApps || (S.seenApps = []);
+    const fresh = DC_EXTRA.filter(id => hasApp(id) && unlocked(id) && !window.APPS_EXTRA[id].hidden && !seen.includes(id));
+    if (fresh.length && CON.mode !== 'sandbox') {
+      seen.push(...fresh); save();
+      setTimeout(() => toast(`New on your desktop: ${fresh.map(id => window.APPS_EXTRA[id].short || window.APPS_EXTRA[id].title).join(', ')}`), 500);
+    } else if (fresh.length) seen.push(...fresh);
+  }
   function openConsole(opts) {
     CON.open = true; CON.mode = opts.mode; CON.t = opts.t || null; CON.practice = opts.practice || null;
+    const machine = opts.machine || (CON.t && CON.t.kind === 'pc' ? CON.t.machine : 'DC01');
     $('#console').hidden = false; W.frozen = true; W.clearHeld();
     $('.monitor').classList.remove('show-note');
+    const cm = $('#console .cmodal'); if (cm) cm.remove();
+    showDesk(machine);
     renderNote();
-    if (!CON.desk) {
-      CON.desk = window.DESK.mount($('.w11-root'), {
-        apps: APPS(), user: 'MOCHI\\Administrator',
-        onSignOut: () => closeConsole(),
-        recommended: () => (CON.t ? [{ app: 'wiki', arg: 'ticket', title: `Ticket #${CON.t.num} guide`, sub: CON.t.lesson.title }] : [])
-          .concat([{ app: 'wiki', arg: 'cmdlets', title: 'PowerShell cheat sheet', sub: 'Mochi IT Wiki' }, { app: 'wiki', arg: 'aduc', title: 'Using AD Users and Computers', sub: 'Mochi IT Wiki' }]),
-      });
-    }
-    if (CON.aduc) { CON.aduc.closeDialogs(); CON.aduc.render(); }
+    closeAppDialogs(); renderApps();
     if (WIKI.el) wikiGo(WIKI.page, true);
-    const key = CON.t ? CON.mode + ':' + CON.t.id : null;
+    syncUnlocks();
+    const ids = CON.appIds[machine];
+    const key = CON.t ? CON.mode + ':' + CON.t.id + ':' + machine : null;
     if (key && CON.autoKey !== key) {
       CON.autoKey = key;
-      CON.desk.open('aduc'); CON.desk.tile('aduc', 0, 0, 0.58, 1);
+      const g = CON.t.lesson.guiApp;
+      const first = ids.includes(g) ? g : machine === 'DC01' ? 'aduc' : ids[0];
+      CON.desk.open(first); CON.desk.tile(first, 0, 0, 0.58, 1);
       CON.desk.open('wiki', 'ticket'); CON.desk.tile('wiki', 0.58, 0, 0.42, 1);
-    } else if (!['aduc', 'ps', 'wiki'].some(id => CON.desk.isOpen(id))) CON.desk.open('aduc');
+    } else if (!ids.some(id => CON.desk.isOpen(id))) CON.desk.open(machine === 'DC01' ? 'aduc' : ids[0]);
   }
   function closeConsole(after) {
-    if (CON.aduc) CON.aduc.closeDialogs();
+    closeAppDialogs();
     if (CON.desk) CON.desk.closeStart();
     $('#console').hidden = true; CON.open = false; W.frozen = !!blocking(); save(true); hud();
     const cm = $('#console .cmodal'); if (cm) cm.remove();
     if (after) after();
   }
+
+  // ---------------- the sticky note: the ticket, click-to-paste chips, Check my work, Resolve ----------------
   function noteHTML() {
     if (CON.mode === 'sandbox') return `<p class="tnum">Practice server</p><h3>No ticket, no pressure</h3><p>This DC01 is a copy just for practice. Nothing here counts, so poke at everything!</p>
       <ul><li>Open <b>Active Directory Users and Computers</b> from Start</li><li>In PowerShell, try <code>Get-ADUser -Filter *</code></li><li>Make a user, then delete it</li></ul>
       <div class="nbtns"><button data-n="wiki">Open the IT Wiki</button><button data-n="reset">Reset practice server</button></div>`;
-    const t = CON.t;
-    return `<p class="tnum">${CON.mode === 'practice' ? 'Practice \u00b7 ' : ''}Ticket #${t.num}</p><p class="from">From: ${esc(t.from)}</p><h3>${esc(t.title)}</h3><p class="body">"${esc(t.body)}"</p>
-      <p class="need-h">What's needed</p><ul>${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
-      <div class="nbtns"><button data-n="guide">Open guide</button><button data-n="reset">Reset server</button></div>
+    const t = CON.t, kind = kindOf(t);
+    const chips = TK.chipsFor(t, conWorld());
+    const chipBox = chips.length ? `<p class="need-h">Click to paste</p><p class="chiphelp">Click a box in any window, then a chip. No typing!</p><div class="pchips">${chips.map(c => `<button data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
+    if (kind === 'call') return `<p class="tnum">Ticket #${t.num} \u00b7 on a call</p><h3>${esc(t.title)}</h3><p class="body">${esc(t.body)}</p>
+      <p>Look up what you need here, then go back to the phone to finish the call.</p>${chipBox}
+      <div class="nbtns"><button data-n="guide">Open guide</button></div><button class="resolve" data-n="phone">Back to the phone \u260e</button>`;
+    const canCheck = !!(t.quickFn || TK.quickFor(t).length);
+    const tag = CON.mode === 'practice' ? (CON.practice.shift ? 'Shift \u00b7 ' : 'Practice \u00b7 ') : '';
+    const here = kind === 'pc' ? `<p class="where">You're at <b>${esc(CON.machine)}</b>${CON.machine !== t.machine ? `. This ticket is on <b>${esc(t.machine)}</b>!` : ''}</p>` : '';
+    return `<p class="tnum">${tag}Ticket #${t.num}</p>${here}<p class="from">From: ${esc(t.from)}</p><h3>${esc(t.title)}</h3><p class="body">"${esc(t.body)}"</p>
+      <p class="need-h">What's needed</p><ul>${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${chipBox}
+      <div class="nbtns">${canCheck ? '<button data-n="check" class="chk">Check my work \u2713</button>' : ''}<button data-n="guide">Open guide</button><button data-n="reset">Reset</button></div>
       <button class="resolve" data-n="resolve">Resolve ticket \u2661</button>`;
   }
   function renderNote() { $('aside.sticky').innerHTML = noteHTML(); }
@@ -366,19 +594,22 @@
     setTimeout(() => { const f = m.querySelector('textarea, button.pri'); if (f) f.focus(); }, 30);
     return m;
   }
-  function onNote(k) {
-    $('.monitor').classList.remove('show-note');
+  function onNote(k, el) {
+    if (k !== 'chip') $('.monitor').classList.remove('show-note');
+    if (k === 'chip') return pasteChip(el.dataset.chip);
     if (k === 'guide') return CON.desk.open('wiki', 'ticket');
     if (k === 'wiki') return CON.desk.open('wiki', 'home');
+    if (k === 'check') return quickCheck();
+    if (k === 'phone') return closeConsole(() => answerPhone());
     if (k === 'reset') {
-      const m = cmodal(`<h2>Reset the server?</h2><p>This puts DC01 back the way it was when ${CON.mode === 'sandbox' ? 'the practice server was new' : 'you took this ticket'}. Everything you changed is undone.</p><div class="row end"><button data-x="no">Keep my changes</button><button class="pri" data-x="yes">Reset it</button></div>`);
+      const m = cmodal(`<h2>Reset the ${CON.machine === 'DC01' ? 'server' : 'PC'}?</h2><p>This puts everything back the way it was when ${CON.mode === 'sandbox' ? 'the practice server was new' : 'you took this ticket'}. Everything you changed is undone.</p><div class="row end"><button data-x="no">Keep my changes</button><button class="pri" data-x="yes">Reset it</button></div>`);
       m.addEventListener('click', e => {
         const b = e.target.closest('[data-x]'); if (!b) return;
         if (b.dataset.x === 'yes') {
           if (CON.mode === 'ticket') { S.world = TK.worldFor(S.ti); S.start = Date.now(); }
           else if (CON.mode === 'practice') { CON.practice.world = TK.worldFor(CON.practice.i); CON.practice.start = Date.now(); }
           else S.sandbox = TK.sandbox();
-          save(true); if (CON.aduc) { CON.aduc.closeDialogs(); CON.aduc.render(); }
+          save(true); closeAppDialogs(); renderApps(); renderNote();
           if (CON.ps) tprint('[DC01 was reset to how it started]', 'hint'); SFX.ok();
         }
         m.remove();
@@ -387,64 +618,171 @@
     }
     if (k === 'resolve') return resolveForm();
   }
-  document.addEventListener('click', e => { const n = e.target.closest('[data-n]'); if (n && n.closest('#console')) onNote(n.dataset.n); });
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-chip]'); if (c && c.closest('#console')) { onNote('chip', c); return; }
+    const n = e.target.closest('[data-n]'); if (n && n.closest('#console')) onNote(n.dataset.n);
+  });
   $('.note-toggle').addEventListener('click', () => $('.monitor').classList.toggle('show-note'));
-
+  // Remember the last text box you clicked in any window, so a chip can fill it.
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (el.closest && el.closest('#console .w11-root') && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([readonly]):not([disabled]), textarea:not([readonly])')) CON.lastInput = el;
+  });
+  function pasteChip(txt) {
+    const el = CON.lastInput;
+    if (el && el.isConnected && el.offsetParent !== null && !el.disabled && el.closest('.w11-root') === CON.desks[CON.machine].root) {
+      let s = el.value.length, e2 = s;
+      try { if (el.selectionStart != null) { s = el.selectionStart; e2 = el.selectionEnd; } } catch (x) { /* number/email boxes */ }
+      el.value = el.value.slice(0, s) + txt + el.value.slice(e2);
+      try { el.setSelectionRange(s + txt.length, s + txt.length); } catch (x) { /* fine */ }
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.focus();
+      if (el.id === 'tin' && CON.syncInput) CON.syncInput();
+      SFX.blip(); return;
+    }
+    copyText(txt).then(() => toast(`Copied "${txt}". Click a box in a window, then press the chip (or Ctrl+V).`), () => toast('Click a text box in a window first, then press the chip.'));
+  }
+  // "Paste in PowerShell" on the wiki: put the line at the prompt, ready for Enter.
+  function pasteToPs(txt) {
+    if (!CON.open || CON.machine !== 'DC01') { copyText(txt).then(() => toast('Copied! Paste it with Ctrl+V.'), () => {}); return; }
+    CON.desk.open('ps');
+    setTimeout(() => {
+      const i = $('#tin'); if (!i || CON.pending) return;
+      i.value = txt; if (CON.syncInput) CON.syncInput(); i.focus(); i.setSelectionRange(txt.length, txt.length);
+    }, 80);
+    toast('It\'s at the PowerShell prompt. Read it, then press Enter.');
+  }
+  // One click: look at everything the ticket needs and show it. It counts as checking your work.
+  async function quickCheck() {
+    const t = CON.t; if (!t || CON.checking) return;
+    CON.checking = true;
+    const out = [], cmds = TK.quickFor(t);
+    try {
+      if (t.quickFn) out.push(...t.quickFn(conWorld()));
+      if (cmds.length) {
+        const sess = new window.PS.Session({ world: conWorld, changed() {}, print: x => out.push(String(x)), prompt: async () => null, clear() {}, exit() {} });
+        for (const c of cmds) { if (out.length) out.push(''); out.push(ADMIN_PROMPT + c); await sess.run(c); }
+      }
+    } catch (e) { console.error(e); out.push('(Kiwi\'s checker hiccuped: ' + e.message + ')'); }
+    CON.checking = false; onChanged(); renderApps(); SFX.ok();
+    const m = cmodal(`<h2>Check my work</h2><p class="muted">Kiwi's checker looked at ${esc(kindOf(t) === 'pc' ? t.machine : 'DC01')} for you${cmds.length ? ' with the same PowerShell commands a pro would use' : ''}. That counts as checking your work, as long as you don't change anything afterward.</p>
+      <pre class="qc">${esc(out.join('\n'))}</pre>
+      <div class="row end"><button data-x="no">Back to work</button><button class="pri" data-x="go">Looks right: resolve \u2661</button></div>`);
+    m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; m.remove(); if (b.dataset.x === 'go') resolveForm(); });
+  }
+  // Resolve: answer what you found (if the ticket asks), then grade right away. No typing: the note writes itself.
   function resolveForm() {
-    const draft = CON.draft || { a: '', b: '', c: '' };
-    const m = cmodal(`<h2>Resolve ticket #${CON.t.num}</h2><p class="muted">Real help desks write a short note on every ticket. Kiwi's grader will check the server when you submit.</p>
-      <label class="ta"><span>What was wrong?</span><textarea id="r_a" rows="2" placeholder="Bun's account was locked after too many wrong passwords.">${esc(draft.a)}</textarea></label>
-      <label class="ta"><span>What did you do?</span><textarea id="r_b" rows="2" placeholder="Unlocked bhopkins in AD.">${esc(draft.b)}</textarea></label>
-      <label class="ta"><span>How did you check it worked?</span><textarea id="r_c" rows="2" placeholder="Get-ADUser bhopkins -Properties LockedOut showed False.">${esc(draft.c)}</textarea></label>
-      <p class="formerr" hidden>Write a few words in each box first.</p>
+    const t = CON.t;
+    if (!(t.findings && t.findings.length)) return grade();
+    const prev = CON.mode === 'ticket' ? S.answers : CON.ans;
+    const ans = prev && prev.id === t.id ? prev.a.slice() : [];
+    const m = cmodal(`<h2>Resolve ticket #${t.num}</h2><p class="muted">Good ticket notes say what you found. Pick your answers, then Kiwi's grader checks ${esc(kindOf(t) === 'pc' ? t.machine : 'DC01')}.</p>
+      ${t.findings.map((f, i) => `<div class="fq"><p>${esc(f.q)}</p><div class="fopts">${shuffled(f.opts.map((o, j) => j), t.num * 7 + i).map(j => `<button data-f="${i}:${j}" class="${ans[i] === j ? 'on' : ''}">${esc(f.opts[j])}</button>`).join('')}</div></div>`).join('')}
+      <p class="formerr" hidden>Answer every question first.</p>
       <div class="row end"><button data-x="no">Keep working</button><button class="pri" data-x="go">Submit &amp; check</button></div>`);
-    m.addEventListener('input', () => { CON.draft = { a: m.querySelector('#r_a').value, b: m.querySelector('#r_b').value, c: m.querySelector('#r_c').value }; });
     m.addEventListener('click', e => {
+      const f = e.target.closest('[data-f]');
+      if (f) { const [i, j] = f.dataset.f.split(':').map(Number); ans[i] = j; m.querySelectorAll(`[data-f^="${i}:"]`).forEach(b => b.classList.toggle('on', b === f)); SFX.blip(); return; }
       const b = e.target.closest('[data-x]'); if (!b) return;
       if (b.dataset.x === 'no') return m.remove();
-      const d = CON.draft || draft;
-      if ([d.a, d.b, d.c].some(x => String(x || '').trim().length < 4)) { m.querySelector('.formerr').hidden = false; SFX.bad(); return; }
-      grade();
+      if (t.findings.some((x, i) => ans[i] == null)) { m.querySelector('.formerr').hidden = false; SFX.bad(); return; }
+      const rec = { id: t.id, a: ans.slice() };
+      if (CON.mode === 'ticket') { S.answers = rec; save(); } else CON.ans = rec;
+      grade(ans);
     });
   }
-  function grade() {
-    const t = CON.t;
-    const w = conWorld(), start = CON.mode === 'practice' ? CON.practice.start : S.start;
-    const r = TK.grade(t, w, { start });
-    const stars = [r.fixed, r.verified, r.tidy];
-    const xp = r.fixed ? 100 + (r.verified ? 25 : 0) + (r.tidy ? 25 : 0) : 0;
-    const extra = [];
-    if (r.fixed && !r.verified) extra.push('No "checked your work" star: after your last change, look at it again (a Get- command, or reopen its Properties).');
-    if (r.fixed && !r.tidy) extra.push(`No "tidy" star: you also changed ${r.extraNames.join(', ')}. Only change what the ticket needs!`);
-    extra.push(...r.notes);
-    const m = cmodal(`<div class="result ${r.fixed ? 'yay' : 'nope'}"><h2>${r.fixed ? 'Ticket resolved! \u2661' : 'Not quite yet'}</h2>
-      <p class="muted">${r.fixed ? 'Kiwi\'s grader checked DC01 and everything is right.' : 'Kiwi\'s grader checked DC01. Some things still need fixing:'}</p>
+  function starTips(t, r) {
+    if (!r.fixed) return r.notes;
+    const k = kindOf(t), tips = [];
+    if (!r.verified) tips.push(k === 'walk' ? 'No "No wrong calls" star: some choices were risky. Kiwi explained why!'
+      : k === 'call' ? (t.verifyRead ? 'No "Looked up the real number" star: find the number in AD Users and Computers before you call back.' : 'No "Right first step" star: in an emergency, the very first step matters most.')
+        : 'No "Checked your work" star: after your last change, press Check my work on the sticky note (or look again yourself).');
+    if (!r.tidy) tips.push(k === 'walk' ? 'No "No hints" star: you asked Kiwi for a hint.' : k === 'call' ? 'No "No wrong answers" star: one of your answers was risky.'
+      : `No "Tidy" star: you also changed ${r.extraNames.join(', ')}. Only change what the ticket needs!`);
+    return tips.concat(r.notes);
+  }
+  function noteBox(t, n) {
+    if (!n || (!n.did.length && !n.found.length)) return '';
+    return `<details class="autonote" open><summary>Ticket note (written for you from what you did)</summary>
+      <p class="an-t"><b>#${t.num} ${esc(t.title)}</b> \u00b7 resolved by ${esc(S.player.name)}, ${esc(TK.today())}</p>
+      ${n.found.length ? `<p class="an-h">Found</p><ul>${n.found.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${n.did.length ? `<p class="an-h">Did</p><ul>${n.did.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${n.checked.length ? `<p class="an-h">Checked</p><p>${esc(n.checked.join(', '))}</p>` : ''}</details>`;
+  }
+  function resultHTML(t, r, note, xp, buttons) {
+    const k = kindOf(t), labels = r.labels || ['Fixed it', 'Checked your work', 'Tidy'], stars = [r.fixed, r.verified, r.tidy];
+    const place = k === 'pc' ? t.machine : 'DC01';
+    const sub = k === 'walk' ? 'Kiwi checked every spot.' : k === 'call' ? 'Kiwi listened in on the call.' : r.fixed ? `Kiwi's grader checked ${place} and everything is right.` : `Kiwi's grader checked ${place}. Some things still need fixing:`;
+    return `<div class="result ${r.fixed ? 'yay' : 'nope'}"><h2>${r.fixed ? 'Ticket resolved! \u2661' : 'Not quite yet'}</h2><p class="muted">${esc(sub)}</p>
       <ul class="checks">${r.items.map(i => `<li class="${i.ok ? 'ok' : 'no'}"><b>${i.ok ? '\u2713' : '\u2717'}</b><span>${esc(i.ok ? i.label : i.fail)}</span></li>`).join('')}</ul>
-      ${r.fixed ? `<div class="stars">${['Fixed it', 'Checked your work', 'Tidy'].map((l, i) => `<span class="${stars[i] ? 'got' : ''}"><i>\u2605</i>${l}</span>`).join('')}</div>` : ''}
-      ${extra.map(x => `<p class="tip">\u2661 ${esc(x)}</p>`).join('')}
-      ${r.fixed && CON.mode === 'ticket' ? `<p class="xp">+${xp} XP</p>` : ''}
-      <div class="row end">${r.fixed ? `<button class="pri" data-x="done">${CON.mode === 'ticket' ? 'Yay! Back to the office' : 'Nice! Close'}</button>` : '<button class="pri" data-x="back">Keep working</button>'}</div></div>`);
+      ${r.fixed ? `<div class="stars">${labels.map((l, i) => `<span class="${stars[i] ? 'got' : ''}"><i>\u2605</i>${esc(l)}</span>`).join('')}</div>` : ''}
+      ${starTips(t, r).map(x => `<p class="tip">\u2661 ${esc(x)}</p>`).join('')}
+      ${r.fixed ? noteBox(t, note) : ''}
+      ${r.fixed && xp ? `<p class="xp">+${xp} XP</p>` : ''}
+      <div class="row end">${buttons}</div></div>`;
+  }
+  const ticketXp = r => r.fixed ? 100 + (r.verified ? 25 : 0) + (r.tidy ? 25 : 0) : 0;
+  function grade(answers) {
+    const t = CON.t, w = conWorld(), start = conStart();
+    const ctx = { start, answers: answers || [] };
+    const r = TK.grade(t, w, ctx);
+    const stars = [r.fixed, r.verified, r.tidy];
+    const shift = CON.mode === 'practice' && CON.practice.shift;
+    const xp = !r.fixed ? 0 : CON.mode === 'ticket' ? ticketXp(r) : shift ? 30 + 10 * stars.filter(Boolean).length : 0;
+    const btns = !r.fixed ? '<button class="pri" data-x="back">Keep working</button>' : CON.mode === 'ticket' ? '<button class="pri" data-x="done">Yay! Back to the office</button>'
+      : shift ? '<button data-x="done">End my shift</button><button class="pri" data-x="next">Next ticket \u2192</button>' : '<button class="pri" data-x="done">Nice! Close</button>';
+    const m = cmodal(resultHTML(t, r, TK.noteFor(t, w, start, ctx), xp, btns));
     if (r.fixed) { SFX.win(); confetti(m); } else SFX.bad();
     m.addEventListener('click', e => {
       const b = e.target.closest('[data-x]'); if (!b) return;
       m.remove();
-      if (b.dataset.x !== 'done') return;
-      CON.draft = null;
-      if (CON.mode === 'practice') { const best = S.done[t.id]; if (best) { best.stars = best.stars.map((s, i) => s || stars[i]); save(); } return closeConsole(); }
-      S.done[t.id] = { stars, at: Date.now() };
-      S.xp += xp; S.ti++; S.phase = 'todo'; S.world = null; S.start = 0;
-      const chDone = TK.LIST.filter(x => x.ch === t.ch).every(x => S.done[x.id]);
-      save(true);
-      const n = NPCS.find(n => n.id === t.npc);
-      closeConsole(() => {
-        hud();
-        say(t.thanks.map(x => ({ who: n.name, text: x })), () => {
-          if (chDone) { const c = TK.CHAPTERS[t.ch - 1]; SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
+      if (b.dataset.x === 'back') return;
+      if (CON.mode === 'practice') {
+        const best = S.done[t.id]; if (best) best.stars = best.stars.map((s, i) => s || stars[i]);
+        if (shift) { S.xp += xp; S.shifts = (S.shifts || 0) + 1; }
+        save(true); hud();
+        if (b.dataset.x === 'next') return startShift();
+        return closeConsole();
+      }
+      finishTicket(t, stars, xp);
+    });
+  }
+  // Results for tickets that don't happen on a computer (the security walk, phone calls).
+  function worldResult(t, r) {
+    const stars = [r.fixed, r.verified, r.tidy], xp = ticketXp(r);
+    const note = TK.noteFor(t, S.world || { log: [] }, S.start, { walk: S.walk, call: S.call });
+    const m = modal(resultHTML(t, r, note, xp, r.fixed ? '<button class="pri" data-x="done">Yay!</button>' : '<button class="pri" data-x="back">Keep going</button>'), 'wide');
+    if (r.fixed) { SFX.win(); confetti(m); } else SFX.bad();
+    m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; m.close(); if (b.dataset.x === 'done') finishTicket(t, stars, xp); });
+  }
+  function finishTicket(t, stars, xp) {
+    S.done[t.id] = { stars, at: Date.now() };
+    S.xp += xp; S.ti++; S.phase = 'todo'; S.world = null; S.start = 0; S.walk = null; S.call = null; S.answers = null;
+    const chDone = TK.LIST.filter(x => x.ch === t.ch).every(x => S.done[x.id]);
+    save(true);
+    const who = t.thanksWho || npcName(t.npc);
+    const after = () => {
+      hud();
+      say(t.thanks.map(x => ({ who, text: x })), () => {
+        if (chDone) { const c = TK.CHAPTERS[t.ch - 1]; SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
+        checkJob(() => {
           const nt = cur();
           if (nt && TK.LIST.indexOf(nt) > 0 && nt.ch !== t.ch) say([{ who: 'Kiwi', text: `Hoo! New chapter: ${TK.CHAPTERS[nt.ch - 1].name}. ${TK.CHAPTERS[nt.ch - 1].blurb}!` }]);
         });
       });
-    });
+    };
+    if (CON.open) closeConsole(after); else after();
+  }
+  // Shift mode: random tickets you've already done, on a fresh server, for bonus XP.
+  const shiftPool = () => TK.LIST.filter(t => S.done[t.id] && (kindOf(t) === 'dc' || kindOf(t) === 'pc'));
+  function startShift() {
+    const pool = shiftPool(); if (pool.length < 3) { toast('Finish a few more tickets first!'); return; }
+    let t = pool[Math.floor(Math.random() * pool.length)];
+    for (let n = 0; n < 6 && CON.t === t; n++) t = pool[Math.floor(Math.random() * pool.length)];
+    const i = TK.LIST.indexOf(t);
+    SFX.open();
+    openConsole({ mode: 'practice', t, machine: kindOf(t) === 'pc' ? t.machine : 'DC01', practice: { i, world: TK.worldFor(i), start: Date.now(), shift: true } });
+    toast(`Shift ticket: #${t.num} ${t.title}`);
   }
   function confetti(m) {
     const box = document.createElement('div'); box.className = 'confetti';
@@ -484,7 +822,7 @@
   function termOpen() {
     if (CON.psFresh) {
       CON.psFresh = false; CON.pending = null; CON.busy = false;
-      CON.ps = new window.PS.Session({ world: conWorld, changed: () => { onChanged(); if (CON.aduc) CON.aduc.render(); }, print: tprint, prompt: tprompt,
+      CON.ps = new window.PS.Session({ world: conWorld, changed: () => { onChanged(); renderApps('ps'); }, print: tprint, prompt: tprompt,
         clear: () => { $('.tout').innerHTML = ''; }, exit: () => CON.desk.close('ps') });
       $('.tout').innerHTML = '';
       ['Windows PowerShell', 'Copyright (C) Microsoft Corporation. All rights reserved.', '', 'Install the latest PowerShell for new features and improvements! https://aka.ms/PSWindows', ''].forEach(l => tprint(l, 'out'));
@@ -546,7 +884,7 @@
     CON.busy = false;
     setPromptLabel(ADMIN_PROMPT); inp.type = 'text'; CON.syncInput();
     onChanged();
-    if (CON.aduc) CON.aduc.render();
+    renderApps('ps');
     $('.term').scrollTop = $('.term').scrollHeight;
   }
   let comp = null;
@@ -585,7 +923,7 @@
         <div class="wk-url"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor"/><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7" fill="none" stroke="currentColor"/></svg><span></span></div>
         <button data-wk="home" aria-label="Home"><svg viewBox="0 0 16 16"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></button>
       </div><div class="wk-main"><nav class="wk-nav"></nav><article class="wk-page"></article></div></div>`;
-    WIKI.el = el;
+    WIKI.el = el; CON.wikiEls[CON.machine] = el;
     el.addEventListener('click', e => {
       const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); wikiGo(a.dataset.go); return; }
       const wy = e.target.closest('[data-way]');
@@ -599,6 +937,7 @@
       if (k === 'home') wikiGo('home');
     });
   }
+  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer'];
   function wikiGo(page, noHist) {
     if (!WIKI.el) return;
     if (!noHist && page !== WIKI.page) { WIKI.back.push(WIKI.page); WIKI.fwd = []; }
@@ -610,8 +949,9 @@
     WIKI.el.querySelector('.wk-page').scrollTop = 0;
     const t = CON.t;
     WIKI.el.querySelector('.wk-nav').innerHTML = `<p class="wk-brand">Mochi IT Wiki \u2661</p>
-      ${[['home', 'Home'], ['ticket', t ? `Current ticket #${t.num}` : 'Current ticket'], ['guides', 'All ticket guides'], ['aduc', 'Using AD Users and Computers'], ['cmdlets', 'PowerShell cheat sheet'], ['rules', 'Mochi Co. IT rules']]
-        .map(([k, l]) => `<a href="#" data-go="${k}" class="${[page === k || (k === 'guides' && page.startsWith('guide:')) ? 'on' : '', k === 'ticket' && t ? 'cur' : ''].join(' ')}">${esc(l)}</a>`).join('')}`;
+      ${[['home', 'Home'], ['ticket', t ? `Current ticket #${t.num}` : 'Current ticket'], ['guides', 'All ticket guides'], ['aduc', 'Using AD Users and Computers'], ['tools', 'Tools guide'], ['cmdlets', 'PowerShell cheat sheet'], ['rules', 'Mochi Co. IT rules'], ['careers', 'IT careers']]
+        .map(([k, l]) => `<a href="#" data-go="${k}" class="${[page === k || (k === 'guides' && page.startsWith('guide:')) || (k === 'tools' && TOOL_SECS.includes(page)) ? 'on' : '', k === 'ticket' && t ? 'cur' : ''].join(' ')}">${esc(l)}</a>`).join('')}`;
+    if (p.anchor) { const a = WIKI.el.querySelector(`#wk-${p.anchor}`); if (a) a.scrollIntoView({ block: 'start' }); }
     WIKI.el.querySelector('[data-wk=back]').disabled = !WIKI.back.length;
     WIKI.el.querySelector('[data-wk=fwd]').disabled = !WIKI.fwd.length;
     if (CON.desk) CON.desk.setTitle('wiki', `${p.title} - Mochi IT Wiki`);
@@ -619,6 +959,10 @@
   // The guide page: what to do first, background tucked away at the bottom.
   function wikiGuide(t, current) {
     const L = t.lesson, way = WIKI.way;
+    const gw = L.ps.some(l => !/^#/.test(l)) ? way : 'gui';
+    const appTitle = id => id === 'aduc' ? 'AD Users and Computers' : id === 'ps' ? 'PowerShell' : (window.APPS_EXTRA && window.APPS_EXTRA[id] ? (window.APPS_EXTRA[id].short || window.APPS_EXTRA[id].title) : '');
+    const ga = L.guiApp === undefined ? 'aduc' : L.guiApp;
+    const openBtn = ga && CON.open && CON.appIds[CON.machine] && CON.appIds[CON.machine].includes(ga) ? `<button class="wk-open" data-app="${ga}">Open ${esc(appTitle(ga))}</button>` : '';
     const checkCode = L.check.filter(isCode), checkText = L.check.filter(c => !isCode(c));
     const psSteps = []; let label = '';
     L.ps.forEach(l => { if (/^#/.test(l)) label = l.replace(/^#\s*/, ''); else { psSteps.push({ code: l, label }); label = ''; } });
@@ -628,15 +972,15 @@
         <h1>${esc(L.title)}</h1><p class="wk-lead">${esc(L.why[0])}</p></div></div>
       ${current ? '' : `<div class="wk-note"><p class="wk-from"><b>#${t.num}</b> from ${esc(t.from)}</p><p class="wk-body">"${esc(t.body)}"</p>
         <p class="wk-needh">What's needed</p><ul class="wk-needs">${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`}
-      <h2 class="wk-h"><span>1</span>Fix it</h2>
-      <div class="wk-ways" role="tablist"><button data-way="gui" role="tab" class="${way === 'gui' ? 'on' : ''}">Clicky way<small>AD Users and Computers</small></button><button data-way="ps" role="tab" class="${way === 'ps' ? 'on' : ''}">Typey way<small>PowerShell</small></button></div>
-      <div class="wk-way${way === 'gui' ? '' : ' hide'}" data-pane="gui"><ol class="wk-steps">${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-        <button class="wk-open" data-app="aduc">Open AD Users and Computers</button></div>
-      <div class="wk-way${way === 'ps' ? '' : ' hide'}" data-pane="ps"><ol class="wk-steps">${psSteps.map(s => `<li>${s.label ? `<p class="wk-sub">${esc(s.label)}</p>` : ''}${codeBlock([s.code])}</li>`).join('')}</ol>
-        <p class="wk-hint">Copy a line, click in PowerShell, press Ctrl+V, then Enter.</p>
-        <button class="wk-open" data-app="ps">Open PowerShell</button></div>
-      <h2 class="wk-h"><span>2</span>Check your work</h2><div class="wk-check">${checkCode.length ? codeBlock(checkCode) : ''}${checkText.map(p => `<p>${esc(p)}</p>`).join('')}</div>
-      <h2 class="wk-h"><span>3</span>Resolve the ticket</h2><p class="wk-plain">Press <b>Resolve ticket</b> on the sticky note and write what was wrong, what you did, and how you checked.</p>
+      <h2 class="wk-h"><span>1</span>${t.kind === 'walk' || t.kind === 'call' ? 'What to do' : 'Fix it'}</h2>
+      ${psSteps.length ? `<div class="wk-ways" role="tablist"><button data-way="gui" role="tab" class="${gw === 'gui' ? 'on' : ''}">Clicky way<small>${esc(L.guiLabel || 'AD Users and Computers')}</small></button><button data-way="ps" role="tab" class="${gw === 'ps' ? 'on' : ''}">Typey way<small>PowerShell</small></button></div>` : ''}
+      <div class="wk-way${gw === 'gui' ? '' : ' hide'}" data-pane="gui"><ol class="wk-steps">${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+        ${openBtn}</div>
+      ${psSteps.length ? `<div class="wk-way${gw === 'ps' ? '' : ' hide'}" data-pane="ps"><ol class="wk-steps">${psSteps.map(s => `<li>${s.label ? `<p class="wk-sub">${esc(s.label)}</p>` : ''}${codeBlock([s.code], true)}</li>`).join('')}</ol>
+        <p class="wk-hint">Press <b>Paste in PowerShell</b>, read the line, then press Enter. (Or Copy, click in PowerShell and press Ctrl+V.)</p>
+        <button class="wk-open" data-app="ps">Open PowerShell</button></div>` : ''}
+      <h2 class="wk-h"><span>2</span>Check your work</h2><div class="wk-check">${t.kind === 'walk' || t.kind === 'call' ? '' : '<p>Fastest: press <b>Check my work</b> on the sticky note. It looks at everything for you.</p>'}${checkCode.length ? codeBlock(checkCode, true) : ''}${checkText.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+      <h2 class="wk-h"><span>3</span>Resolve the ticket</h2><p class="wk-plain">${t.kind === 'walk' ? 'Tell Kiwi when you have found them all.' : t.kind === 'call' ? 'Finish the call on the phone.' : 'Press <b>Resolve ticket</b> on the sticky note. If it asks what you found, pick the answers. The grader checks everything and writes the ticket note for you.'}</p>
       ${L.note ? `<p class="wk-tip"><b>Kiwi's tip</b> ${esc(L.note)}</p>` : ''}
       <details class="wk-more"><summary>Learn more: why it happens and words to know</summary>${L.why.slice(1).map(p => `<p>${esc(p)}</p>`).join('')}
         <dl class="wk-words">${L.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></details>`;
@@ -660,11 +1004,52 @@
         ['Fix accounts', ['unlock-adaccount', 'enable-adaccount', 'disable-adaccount', 'set-adaccountpassword', 'set-aduser', 'set-adcomputer', 'convertto-securestring']],
         ['Groups', ['add-adgroupmember', 'remove-adgroupmember', 'add-adprincipalgroupmembership', 'remove-adprincipalgroupmembership']],
         ['Create, move, delete', ['new-aduser', 'new-adgroup', 'move-adobject', 'remove-aduser', 'remove-adcomputer', 'remove-adgroup']],
-        ['Pipeline helpers', ['select-object', 'where-object', 'foreach-object', 'sort-object', 'measure-object', 'format-table', 'format-list']]];
+        ['Event logs', ['get-winevent', 'get-eventlog']],
+        ['Firewall and network', ['get-netfirewallrule', 'new-netfirewallrule', 'set-netfirewallrule', 'disable-netfirewallrule', 'enable-netfirewallrule', 'remove-netfirewallrule', 'get-netfirewallprofile', 'test-netconnection']],
+        ['Group Policy', ['get-gpo', 'new-gpo', 'new-gplink', 'set-gplink', 'get-gpinheritance', 'set-gpregistryvalue', 'get-gporeport', 'invoke-gpupdate', 'gpupdate', 'get-addefaultdomainpasswordpolicy', 'set-addefaultdomainpasswordpolicy']],
+        ['Files', ['get-childitem', 'get-content', 'remove-item']],
+        ['Pipeline helpers', ['select-object', 'where-object', 'foreach-object', 'sort-object', 'group-object', 'measure-object', 'format-table', 'format-list']]];
       const C = window.PS.CMDS;
-      return { title: 'PowerShell cheat sheet', path: 'powershell', html: `<h1>PowerShell cheat sheet</h1><p>These are real cmdlets from the <b>ActiveDirectory</b> module on Windows Server. Type them in <b>Windows PowerShell</b>. Add <code>-?</code> to any command for help, and press <b>Tab</b> to finish names.</p>` +
-        groups.map(([h, ks]) => `<h2>${esc(h)}</h2>` + ks.filter(k => C[k]).map(k => { const c = C[k]; return `<div class="wk-cmd"><h3>${esc(c.name)}</h3><p>${esc(c.desc || '')}</p><pre class="wk-syn">${esc(c.syn || '')}</pre>${(c.ex || []).length ? codeBlock(c.ex) : ''}</div>`; }).join('')).join('') +
+      return { title: 'PowerShell cheat sheet', path: 'powershell', html: `<h1>PowerShell cheat sheet</h1><p>These are real cmdlets from Windows Server: the <b>ActiveDirectory</b>, <b>GroupPolicy</b> and <b>NetSecurity</b> modules, plus the built-in ones. Type them in <b>Windows PowerShell</b>. Add <code>-?</code> to any command for help, and press <b>Tab</b> to finish names. <b>Paste in PowerShell</b> puts an example on the prompt for you.</p>` +
+        groups.map(([h, ks]) => `<h2>${esc(h)}</h2>` + ks.filter(k => C[k]).map(k => { const c = C[k]; return `<div class="wk-cmd"><h3>${esc(c.name)}</h3><p>${esc(c.desc || '')}</p><pre class="wk-syn">${esc(c.syn || '')}</pre>${(c.ex || []).map(x => codeBlock([x], true)).join('')}</div>`; }).join('')).join('') +
         `<h2>Handy tricks</h2><ul><li><code>-Properties *</code> shows every field of an object.</li><li>A pipe <code>|</code> hands the results of one command to the next.</li><li><code>$pw = Read-Host -AsSecureString</code> asks for a password without showing it.</li><li>Typing <code>dsa.msc</code> opens AD Users and Computers.</li></ul>` };
+    }
+    if (page === 'tools' || TOOL_SECS.includes(page)) {
+      const sec = (id, h, open, body, ps) => `<section class="wk-tool" id="wk-${id}"><h2>${h}</h2><p class="wk-opens"><b>Open it:</b> ${open}</p>${body}${ps && ps.length ? `<p class="wk-sub">PowerShell</p>${ps.map(x => codeBlock([x], true)).join('')}` : ''}</section>`;
+      return { title: 'Tools guide', path: 'tools', anchor: TOOL_SECS.includes(page) ? page : null, html: `<h1>Tools guide</h1><p>Every window you use at Mochi Co. is a copy of the real one in Windows 11 or Windows Server, so all of this works at a real job too.</p>
+        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
+        sec('taskmgr', 'Task Manager', 'press <b>Ctrl+Shift+Esc</b>, or right-click the taskbar and choose <b>Task Manager</b>.',
+          `<ul><li><b>Processes</b> shows what's running. Click the <b>CPU</b> or <b>Memory</b> column to sort, so the hungriest thing is on top.</li><li>Right-click a process and choose <b>End task</b> to stop it now. It may come back at the next restart.</li><li><b>Startup apps</b> lists what starts when you sign in. Right-click and <b>Disable</b> to stop it starting. Look at the <b>Command line</b> column: a weird folder like AppData\\Temp is a red flag.</li><li>Watch for look-alike names: <code>svch0st.exe</code> (a zero) is not the real <code>svchost.exe</code>.</li></ul>`) +
+        sec('settings', 'Settings: Apps', 'Start > <b>Settings</b> > <b>Apps</b> > <b>Installed apps</b>.',
+          `<ul><li>Find an app, click the <b>...</b> button next to it, then <b>Uninstall</b>.</li><li>Sort by <b>Install date</b> to see what showed up recently.</li><li><b>Apps</b> > <b>Startup</b> is another place to turn off apps that start with Windows.</li></ul>`) +
+        sec('winsec', 'Windows Security', 'Start > type <b>Windows Security</b>.',
+          `<ul><li><b>Virus &amp; threat protection</b> > <b>Manage settings</b>: <b>Real-time protection</b> must be On. If something turned it off, that's a clue.</li><li><b>Quick scan</b> checks the usual hiding places. When it finds a threat, choose <b>Remove</b> or <b>Quarantine</b>, then <b>Start actions</b>.</li><li><b>Protection history</b> shows everything Defender found and did.</li></ul>`) +
+        sec('portal', 'Mochi Security Center', 'the shield icon on the server desktop or Start. It works like the real <b>Microsoft Defender portal</b> (security.microsoft.com).',
+          `<ul><li><b>Submissions</b>: emails people reported. Open one, read <b>From</b>, the links and <b>View headers</b>, then <b>Mark as</b> Phishing or Clean.</li><li><b>Headers</b>: <b>SPF</b>, <b>DKIM</b> and <b>DMARC</b> say whether the sender is allowed to send for that domain. <b>fail</b> means fake. A <b>Reply-To</b> that's different from <b>From</b> is a trick.</li><li><b>Explorer</b> finds every copy of a bad email so you can delete them all. <b>Tenant Allow/Block List</b> blocks a sender or domain.</li><li><b>Mailboxes</b>: inbox rules. Attackers hide forwarding rules with names like "." to copy mail out.</li><li><b>Incidents &amp; alerts</b> tells the story of an attack. <b>Devices</b> > <b>Isolate device</b> cuts a PC off the network but keeps it talking to Security Center.</li></ul>`) +
+        sec('eventvwr', 'Event Viewer', 'Start > type <b>Event Viewer</b>, or run <code>eventvwr.msc</code>.',
+          `<p>Windows writes down everything important. The <b>Security</b> log (under <b>Windows Logs</b>) is the one hackers hate.</p>
+          <ul><li>Click <b>Filter Current Log...</b> on the right and type Event IDs, like <code>4625</code> or <code>4720,4728</code>.</li><li>Click an event and read the <b>General</b> tab below. <b>Details</b> shows the raw fields.</li></ul>
+          <table class="wk-tbl"><tr><th>Event ID</th><th>Means</th></tr>${[['4624', 'Someone signed in'], ['4625', 'A sign-in failed (wrong password)'], ['4740', 'An account was locked out. Caller Computer Name says where the bad tries came from'], ['4720', 'A user account was created'], ['4726', 'A user account was deleted'], ['4728', 'Someone was added to a global security group (like Domain Admins)'], ['4732', 'Someone was added to a local group (like Administrators)'], ['4672', 'A sign-in got admin powers'], ['1102', 'The Security log was cleared. Very suspicious!'], ['7045', 'A new service was installed (System log)']].map(([a, b]) => `<tr><td><code>${a}</code></td><td>${b}</td></tr>`).join('')}</table>
+          <p><b>Logon type</b> in 4624/4625: <b>2</b> at the keyboard, <b>3</b> over the network, <b>10</b> Remote Desktop.</p>`,
+          ["Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} -MaxEvents 20", "Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4740} | Format-List TimeCreated,Message"]) +
+        sec('firewall', 'Windows Defender Firewall with Advanced Security', 'Start > type <b>Windows Defender Firewall with Advanced Security</b>, or run <code>wf.msc</code>.',
+          `<ul><li><b>Inbound Rules</b> control what can come in. <b>Outbound Rules</b> control what can go out (like malware phoning home).</li><li><b>New Rule...</b> on the right starts the wizard: <b>Rule Type</b> (Program, Port, Predefined, Custom), then protocol and ports, <b>Scope</b> (which IP addresses), <b>Action</b> (Allow or Block), <b>Profile</b> (Domain, Private, Public) and a <b>Name</b>.</li><li>A <b>Block</b> rule wins over an Allow rule.</li><li>Leave a <b>Description</b> so the next person knows why the rule exists.</li></ul>`,
+          ["New-NetFirewallRule -DisplayName 'Block bad IP' -Direction Inbound -RemoteAddress 203.0.113.50 -Action Block", "Get-NetFirewallRule -Direction Outbound -Action Block"]) +
+        sec('gpo', 'Group Policy', 'Start > type <b>Group Policy Management</b>, or run <code>gpmc.msc</code>.',
+          `<p>A <b>GPO</b> (Group Policy Object) is a bundle of settings. <b>Link</b> it to the domain or an OU, and every user and computer in there gets those settings.</p>
+          <ul><li>Right-click a GPO and choose <b>Edit...</b> to open the <b>Group Policy Management Editor</b>. <b>Computer Configuration</b> settings follow the PC. <b>User Configuration</b> settings follow the person.</li><li>Domain password rules live in the <b>Default Domain Policy</b>: Computer Configuration > Policies > Windows Settings > Security Settings > Account Policies.</li><li>A greyed-out link icon means <b>Link Enabled</b> is off, so it does nothing. A blue <b>!</b> on an OU means <b>Block Inheritance</b> is on.</li><li>Order: Local, Site, Domain, OU (<b>LSDOU</b>). The closer one wins, unless a link is <b>Enforced</b>.</li><li>PCs pick up changes in about 90 minutes, or right away with <code>gpupdate /force</code>.</li><li>The <b>Settings</b> tab shows a report of everything a GPO sets.</li></ul>`,
+          ['Get-GPO -All | Format-Table DisplayName, GpoStatus', 'Get-GPInheritance -Target "OU=Laptops,OU=Workstations,OU=Mochi Co,DC=mochi,DC=local"', 'Get-ADDefaultDomainPasswordPolicy']) +
+        sec('explorer', 'File Explorer and backups', 'press <b>Windows key + E</b>, or click the folder on the taskbar.',
+          `<ul><li><b>This PC</b> lists the drives. Mochi Co.'s shared folders live on <b>Data (D:)</b> > <b>Shares</b>.</li><li>Right-click a folder > <b>Properties</b> > <b>Previous Versions</b> shows saved copies (shadow copies). Pick one from <b>before</b> the problem and click <b>Restore</b>.</li><li>Ransomware renames files (like <code>.crumbled</code>) and leaves a ransom note. Restore from backup, then delete the leftovers. Don't pay!</li><li>Backup rule of thumb: <b>3-2-1</b>. 3 copies, on 2 kinds of storage, 1 kept offline or offsite, so ransomware can't reach it.</li></ul>`,
+          ['Get-ChildItem D:\\Shares\\Recipes']) };
+    }
+    if (page === 'careers') {
+      const order = ['Help Desk Intern', 'Help Desk Technician', 'Desktop Support Technician', 'Security Analyst', 'SOC Analyst', 'Systems Administrator', 'Incident Responder', 'Security Engineer'];
+      const at = S && S.job ? order.indexOf(S.job) : 0;
+      return { title: 'IT careers', path: 'careers', html: `<h1>IT careers</h1><p>Every job in this game is a real job. Most people start on the help desk and grow from there, just like you're doing at Mochi Co.</p>
+        <ol class="wk-jobs">${order.map((j, i) => { const J = TK.JOBS[j]; const chs = TK.CHAPTERS.filter(c => c.job === j).map(c => c.n); return `<li class="${i < at ? 'past' : i === at ? 'now' : ''}"><h2>${esc(j)}${i === at ? ' <span class="wk-you">You are here</span>' : ''}</h2>
+          <p>${esc(J.does)}</p><dl><div><dt>Tools</dt><dd>${esc(J.tools)}</dd></div><div><dt>Certifications</dt><dd>${esc(J.certs)}</dd></div>${chs.length ? `<div><dt>In this game</dt><dd>Chapter ${chs.join(', ')}</dd></div>` : `<div><dt>In this game</dt><dd>${i === order.length - 1 ? 'After the last chapter, plus endless Shift mode' : ''}</dd></div>`}</dl></li>`; }).join('')}</ol>
+        <h2>Getting your first IT job</h2><ul><li><b>CompTIA A+</b> is the classic first certification for help desk. <b>Security+</b> is the usual next step into security.</li><li>Build a <b>home lab</b>: Windows Server has a free 180-day evaluation, so you can make your own domain in a virtual machine and practice everything from this game.</li><li>Write down what you've fixed, like your ticket notes here. Interviewers love "tell me about a time you..." stories.</li><li>Help desk is a real career, not just a step. Being kind and clear on the phone is a superpower.</li></ul>` };
     }
     if (page === 'aduc') return { title: 'Using AD Users and Computers', path: 'aduc', html: `<h1>Using Active Directory Users and Computers</h1>
       <p><b>AD Users and Computers</b> (ADUC) is the classic window for managing accounts on Windows Server. It works the same way on a real server.</p>
@@ -680,15 +1065,18 @@
       const tree = dn => { const kids = A.children(w, dn).containers.filter(c => c.kind === 'ou').sort((a, b) => a.name.localeCompare(b.name)); return kids.length ? `<ul>${kids.map(k => `<li><b>${esc(k.name)}</b> <code>${esc(k.dn)}</code>${tree(k.dn)}</li>`).join('')}</ul>` : ''; };
       return { title: 'Mochi Co. IT rules', path: 'rules', html: `<h1>Mochi Co. IT rules</h1>
         <h2>Logon names</h2><p>First initial + last name, all lowercase. <b>Toffee Crumble</b> is <code>tcrumble</code>, and her UPN is <code>tcrumble@mochi.local</code>.</p>
-        <h2>Passwords</h2><p>At least ${A.POLICY.min} characters, with 3 of these 4: uppercase, lowercase, numbers, symbols. It can't contain the logon name. Temporary passwords always get <b>User must change password at next logon</b>. Accounts lock after 5 wrong tries.</p>
+        <h2>Passwords</h2><p>At least ${A.minLen(CON.mode ? conWorld() : null)} characters (Kiwi may raise this with Group Policy later), with 3 of these 4: uppercase, lowercase, numbers, symbols. It can't contain the logon name. Temporary passwords always get <b>User must change password at next logon</b>. Accounts lock after 5 wrong tries.</p>
         <h2>Groups</h2><ul><li><b>GG-</b> groups are teams (GG-Bakery, GG-ShiftLeads).</li><li><b>FS-</b> groups open shared folders. <b>-Read</b> can look, <b>-RW</b> can change. Give the smallest one that does the job.</li><li><b>App-</b> groups open apps. <b>VPN-Users</b> can work from home.</li><li><b>Domain Admins</b> is only for Administrator and Kiwi.</li></ul>
         <h2>When someone leaves</h2><ol><li>Disable the account (don't delete it: we keep it 30 days).</li><li>Remove every group except Domain Users.</li><li>Set the Description to "Left Mochi Co." and the date.</li><li>Move it to <b>Mochi Co &gt; Disabled Accounts</b>.</li></ol>
         <h2>Lost or stolen laptop</h2><ol><li>Disable the computer account.</li><li>Put LOST and the date in its Description.</li><li>Reset the owner's password with "must change at next logon".</li></ol>
+        <h2>Phone and email requests</h2><ul><li>Never reset a password or give out a code for someone you can't see. Hang up and call them back on the number in AD (General tab).</li><li>Reported emails get checked in Mochi Security Center: Mark as Phishing or Clean. Delete every copy of a real phish and block the sender.</li><li>A hacked mailbox: reset the password, delete any forwarding rule the owner didn't make, and check their sign-ins.</li></ul>
+        <h2>When something attacks</h2><ol><li>Don't turn the PC off and don't pay. Unplug it from the network (or Isolate it in Security Center).</li><li>Block the attacker's address on the firewall.</li><li>Disable any account the attacker used or made.</li><li>Restore files from last night's backup (Previous Versions).</li><li>Write down what happened, with times. That's the incident report.</li></ol>
+        <h2>Around the office</h2><ul><li>Lock your screen when you walk away (Windows key + L).</li><li>No passwords on sticky notes. No mystery USB sticks.</li><li>Doors to the server room stay shut. Visitors get walked to the front.</li><li>Printouts with private info go in the shred bin.</li></ul>
         <h2>Where things live (OUs)</h2><p>Domain: <b>mochi.local</b> (<code>${esc(A.ROOT)}</code>)</p>${w ? tree(A.ROOT) : ''}` };
     }
     return { title: 'Home', path: '', html: `<h1>Mochi IT Wiki</h1><p>Hoo! Everything Kiwi knows, in one place. Open it any time from the desktop or the Start menu.</p>
       ${t ? `<div class="wk-card"><p class="wk-kick">Your current ticket</p><h2>#${t.num}: ${esc(t.title)}</h2><p>From ${esc(t.from)}</p><p><a href="#" data-go="ticket">Open the guide for this ticket \u2192</a></p></div>` : ''}
-      <div class="wk-tiles"><a href="#" data-go="guides"><b>Ticket guides</b><span>Step-by-step for every kind of ticket</span></a><a href="#" data-go="aduc"><b>AD Users and Computers</b><span>Find your way around the console</span></a><a href="#" data-go="cmdlets"><b>PowerShell cheat sheet</b><span>Every command this server knows</span></a><a href="#" data-go="rules"><b>Mochi Co. IT rules</b><span>Naming, passwords, leavers, lost laptops</span></a></div>` };
+      <div class="wk-tiles"><a href="#" data-go="guides"><b>Ticket guides</b><span>Step-by-step for every kind of ticket</span></a><a href="#" data-go="aduc"><b>AD Users and Computers</b><span>Find your way around the console</span></a><a href="#" data-go="tools"><b>Tools guide</b><span>Event Viewer, Firewall, Group Policy, Task Manager and more</span></a><a href="#" data-go="cmdlets"><b>PowerShell cheat sheet</b><span>Every command this server knows</span></a><a href="#" data-go="rules"><b>Mochi Co. IT rules</b><span>Naming, passwords, leavers, phishing, attacks</span></a><a href="#" data-go="careers"><b>IT careers</b><span>Real jobs and certifications, and where you are</span></a></div>` };
   }
 
   // ---------------- menu ----------------
@@ -697,6 +1085,11 @@
     ribbon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 30L14 20v20zM32 30l18-10v20z" fill="#b8a4ff" stroke="#4a3352" stroke-width="2.5"/><path d="M28 34l-6 16 6-3 4 4V34zM36 34l6 16-6-3-4 4V34z" fill="#d9caff" stroke="#4a3352" stroke-width="2.5"/><circle cx="32" cy="30" r="5" fill="#ff8fb7" stroke="#4a3352" stroke-width="2.5"/></svg>',
     broom: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M42 12L30 34" stroke="#b48a6a" stroke-width="5" stroke-linecap="round"/><path d="M24 32l12 6-6 14-14-8z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5"/><circle cx="46" cy="44" r="3" fill="#86dcb8"/><circle cx="18" cy="20" r="2" fill="#8fc9ff"/></svg>',
     laptop: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><rect x="16" y="18" width="32" height="21" rx="3" fill="#c9f1ff" stroke="#4a3352" stroke-width="2.5"/><path d="M11 44h42l-4 5H15z" fill="#d9caff" stroke="#4a3352" stroke-width="2.5"/><path d="M28 27c0-3 4-3 4 0 0-3 4-3 4 0 0 3-4 6-4 6s-4-3-4-6z" fill="#ff8fb7"/></svg>',
+    wrench: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M44 14a10 10 0 0 0-12 13L16 43a4 4 0 0 0 6 6l16-16a10 10 0 0 0 13-12l-6 6-6-2-2-6z" fill="#b8c9e8" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="45" r="2" fill="#4a3352"/><path d="M46 44c0-3 4-3 4 0 0-3 4-3 4 0 0 3-4 6-4 6s-4-3-4-6z" fill="#ff8fb7"/></svg>',
+    fish: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M14 32c6-10 20-12 30-4l8-7v22l-8-7c-10 8-24 6-30-4z" fill="#8fc9ff" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="23" cy="30" r="2.2" fill="#4a3352"/><path d="M30 12v8M30 20q-5 0-5 5" stroke="#4a3352" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M28 36q3 2 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
+    moon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#4a3f6b" stroke="#4a3352" stroke-width="3"/><path d="M38 14a18 18 0 1 0 12 30A15 15 0 0 1 38 14z" fill="#ffe7a3" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="31" cy="34" r="1.8" fill="#4a3352"/><path d="M33 40q3 2 5-1" stroke="#4a3352" stroke-width="2" fill="none"/><circle cx="48" cy="20" r="1.8" fill="#fff"/><circle cx="18" cy="18" r="1.4" fill="#fff"/><circle cx="50" cy="32" r="1.2" fill="#fff"/></svg>',
+    scroll: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M20 16h24v30a4 4 0 0 1-4 4H18a4 4 0 0 0 4-4V18a2 2 0 0 0-2-2z" fill="#ffe9c7" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 46h8" stroke="#4a3352" stroke-width="2.5" stroke-linecap="round"/><path d="M27 24h12M27 30h12M27 36h8" stroke="#c9a7d9" stroke-width="2.5" stroke-linecap="round"/><circle cx="40" cy="42" r="4" fill="#ff8fb7" stroke="#4a3352" stroke-width="2"/></svg>',
+    shield: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z" fill="#86dcb8" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><path d="M25 31l5 5 9-10" stroke="#4a3352" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l5.6 12 13 1.4-9.8 8.8 2.8 12.8L32 40.4 20.4 47l2.8-12.8-9.8-8.8 13-1.4z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="27" cy="31" r="1.8" fill="#4a3352"/><circle cx="37" cy="31" r="1.8" fill="#4a3352"/><path d="M29 36q3 2.5 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
   };
   function openMenu(tab) {
@@ -706,19 +1099,22 @@
     const body = m.querySelector('.mbody');
     const show = i => {
       m.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', +b.dataset.mt === i));
-      if (i === 0) body.innerHTML = `<p class="muted">Your queue. Finished tickets can be replayed for practice (no XP, but you can earn missing stars).</p>` + TK.CHAPTERS.map(c => `<h3 class="chh">Chapter ${c.n}: ${esc(c.name)}</h3><ul class="tlist">${TK.LIST.filter(t => t.ch === c.n).map(t => {
-        const d = S.done[t.id], i2 = TK.LIST.indexOf(t);
+      if (i === 0) body.innerHTML = `<div class="shiftbox"><div><h3>Shift mode</h3><p class="muted">Random tickets you've already done, on a fresh server, back to back. +30 XP each, +10 per star.${S.shifts ? ` Shift tickets done: <b>${S.shifts}</b>.` : ''}</p></div><button class="pri" data-shift="1" ${shiftPool().length >= 3 ? '' : 'disabled title="Finish 3 computer tickets first"'}>Start a shift</button></div>
+        <p class="muted">You are a <b>${esc(jobNow())}</b>. Finished tickets can be replayed for practice (no XP, but you can earn missing stars).</p>` + TK.CHAPTERS.map(c => `<h3 class="chh">Chapter ${c.n}: ${esc(c.name)} <small>${esc(c.job)}</small></h3><ul class="tlist">${TK.LIST.filter(t => t.ch === c.n).map(t => {
+        const d = S.done[t.id], i2 = TK.LIST.indexOf(t), k = kindOf(t);
         const gb = d || (i2 === S.ti && S.phase === 'active') ? `<button data-guide="${i2}">Guide</button>` : '';
-        const st = d ? `<span class="st">${d.stars.map(s => `<i class="${s ? 'got' : ''}">\u2605</i>`).join('')}</span>${gb}<button data-replay="${i2}">Replay</button>` : i2 === S.ti ? `<span class="now">${S.phase === 'active' ? 'In progress' : 'Up next'}</span>${gb}` : '<span class="later">Coming up</span>';
+        const st = d ? `<span class="st">${d.stars.map(s => `<i class="${s ? 'got' : ''}">\u2605</i>`).join('')}</span>${gb}${k === 'dc' || k === 'pc' ? `<button data-replay="${i2}">Replay</button>` : ''}` : i2 === S.ti ? `<span class="now">${S.phase === 'active' ? 'In progress' : 'Up next'}</span>${gb}` : '<span class="later">Coming up</span>';
         return `<li class="${d ? 'done' : ''}"><b>#${t.num}</b><span class="tt">${d || i2 === S.ti ? esc(t.title) : '???'}</span>${st}</li>`;
       }).join('')}</ul>`).join('');
       if (i === 1) {
         const got = TK.CHAPTERS.map(c => TK.LIST.filter(t => t.ch === c.n).every(t => S.done[t.id]));
         const total = Object.values(S.done).reduce((a, d) => a + d.stars.filter(Boolean).length, 0);
-        body.innerHTML = `<p class="muted">Finish a chapter to earn its sticker. Stars collected: <b>${total}</b> of ${TK.LIST.length * 3}.</p><div class="stickers">${TK.CHAPTERS.map((c, k) => `<figure class="${got[k] ? 'got' : ''}">${STICKER[c.sticker]}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}<figure class="${S.grad ? 'got' : ''}">${STICKER.hero}<figcaption>Help Desk Hero</figcaption></figure></div>`;
+        body.innerHTML = `<p class="muted">Finish a chapter to earn its sticker. Stars collected: <b>${total}</b> of ${TK.LIST.length * 3}.</p><div class="stickers">${TK.CHAPTERS.map((c, k) => `<figure class="${got[k] ? 'got' : ''}">${STICKER[c.sticker]}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}<figure class="${S.final ? 'got' : ''}">${STICKER.hero}<figcaption>Mochi Co. Legend</figcaption></figure></div>`;
       }
       if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li></ul>
-        <h3>How a ticket works</h3><ol><li>Talk to a coworker with a <b>!</b> to get their ticket.</li><li>Read Kiwi's mini lesson.</li><li>Fix it at your computer (the pink one in the IT room) using AD Users &amp; Computers or PowerShell.</li><li>Press <b>Resolve ticket</b>, write a short note, and the grader checks the server itself.</li><li>Earn stars for fixing it, checking your work, and not touching anything else.</li></ol>
+        <h3>How a ticket works</h3><ol><li>Talk to a coworker with a <b>!</b> to get their ticket. Some tickets come in on the <b>phone</b> by your desk (it jiggles), and some are a walk around the office.</li><li>Read Kiwi's mini lesson.</li><li>Fix it at the right computer: yours (the pink one in the IT room) for the server, or the coworker's own PC (it sparkles). The IT Wiki opens beside the right app.</li><li>Click the little name chips on the sticky note to paste names, or <b>Paste in PowerShell</b> in the wiki, so you don't have to type everything.</li><li>Press <b>Check my work</b> to look at everything at once, then <b>Resolve ticket</b>. Answer any "what did you find?" questions. The note writes itself.</li><li>Earn stars for fixing it, checking your work, and not touching anything else.</li></ol>
+        <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator and Incident Responder. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
+        <h3>Shift mode</h3><p>After a few tickets, press <b>Start a shift</b> in the Tickets tab for endless random tickets on a fresh server.</p>
         <h3>Is this a real server?</h3><p>No: DC01 is a pretend Active Directory that runs in your browser, so it's free and needs nothing installed. It copies how the real ActiveDirectory PowerShell module and AD Users &amp; Computers behave, including their real error messages. When you want the real thing, Windows Server 2025 has a free 180-day evaluation you can run in Hyper-V.</p>
         <h3>Free forever</h3><p>No accounts, no paywall. Your progress is saved in this browser only.</p></div>`;
       if (i === 3) body.innerHTML = `<div class="settings"><label class="ck big"><input type="checkbox" id="set-sound" ${S.sound ? 'checked' : ''}><span>Sound effects</span></label>
@@ -732,6 +1128,7 @@
       const t = e.target.closest('[data-mt]'); if (t) { SFX.blip(); show(+t.dataset.mt); return; }
       const gd = e.target.closest('[data-guide]'); if (gd) { m.close(); showLesson(TK.LIST[+gd.dataset.guide]); return; }
       if (e.target.closest('[data-look]')) { m.close(); creator(true); return; }
+      if (e.target.closest('[data-shift]')) { if (S.phase === 'active' && CON.open) return; m.close(); startShift(); return; }
       const xp = e.target.closest('[data-xp]'); if (xp) { m.close(); if (xp.dataset.xp === 'out') exportDialog(); else importDialog(); return; }
       const r = e.target.closest('[data-replay]');
       if (r) { const i = +r.dataset.replay; m.close(); openConsole({ mode: 'practice', t: TK.LIST[i], practice: { i, world: TK.worldFor(i), start: Date.now() } }); SFX.open(); return; }
@@ -896,6 +1293,13 @@
   // ---------------- start ----------------
   let lastArea = '';
   function start() {
+    // Saves from before the security update: give their pretend server the new parts.
+    if (S.world) SEC.ensure(S.world); if (S.sandbox) SEC.ensure(S.sandbox);
+    if (!S.job && S.ti === 0) S.job = TK.jobAt(0);
+    if (S.intro && S.job !== TK.jobAt(S.ti) && S.ti < TK.LIST.length) {
+      const later = () => { if (blocking() || W.frozen) return setTimeout(later, 900); checkJob(hud); };
+      setTimeout(later, 1400);
+    }
     W.npcs = NPCS.map(n => ({ id: n.id, name: n.name, spec: n.spec, x: n.x, y: n.y, dir: n.dir, home: n.dir, visible: true, show: n.show, chat: n.chat }));
     const p = S.player;
     W.player = W.newPlayer(p.spec, p.x, p.y, p.dir);

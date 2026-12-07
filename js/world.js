@@ -1,7 +1,7 @@
 // world.js: the Mochi Co. office. Map, furniture, movement, camera and drawing.
 (function () {
   'use strict';
-  const T = 16, MW = 32, MH = 22;
+  const T = 16, MW = 42, MH = 22;
 
   // ---------- map ----------
   const grid = Array.from({ length: MH }, () => Array(MW).fill('W'));
@@ -12,18 +12,20 @@
   room(1, 13, 10, 20, 'k');    // kitchen
   room(12, 13, 21, 20, 'l');   // lobby / cafe front
   room(23, 13, 30, 20, 'b');   // break room
+  room(32, 3, 40, 9, 'c');     // SOC (security operations center)
   room(19, 6, 19, 7, 'o');     // office <-> IT
   room(5, 10, 6, 12, 'k');     // office <-> kitchen
   room(17, 10, 18, 12, 'l');   // office <-> lobby (kept clear of the cafe counter)
   room(27, 10, 28, 12, 'b');   // IT <-> break room
   room(11, 16, 11, 17, 'l');   // kitchen <-> lobby
   room(22, 16, 22, 17, 'l');   // lobby <-> break room
+  room(31, 6, 31, 7, 'c');     // IT <-> SOC
 
   const isWall = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || grid[y][x] === 'W';
   const AREA = [
     { name: 'Open office', x0: 1, y0: 3, x1: 18, y1: 9 }, { name: 'IT room', x0: 19, y0: 3, x1: 30, y1: 9 },
     { name: 'Bakery kitchen', x0: 1, y0: 13, x1: 10, y1: 20 }, { name: 'Cafe lobby', x0: 11, y0: 10, x1: 22, y1: 20 },
-    { name: 'Break room', x0: 23, y0: 10, x1: 30, y1: 20 },
+    { name: 'Break room', x0: 23, y0: 10, x1: 30, y1: 20 }, { name: 'SOC', x0: 31, y0: 3, x1: 40, y1: 9 },
   ];
 
   // ---------- furniture ----------
@@ -47,11 +49,19 @@
     { id: 'boxes', k: 'boxes', x: 30, y: 9 },
     { id: 'catbed', k: 'catbed', x: 29, y: 8 },
     { id: 'plant', k: 'plant', x: 20, y: 9, flowers: true },
+    { id: 'phone', k: 'phonestand', x: 26, y: 5 },
+    // SOC
+    { id: 'soc-desk', k: 'desk', x: 33, y: 6, w: 3, counter: true, items: [{ k: 'soc', x: 9 }, { k: 'mug', x: 3, c: '#b8a4ff' }] },
+    { id: 'soc-desk2', k: 'desk', x: 37, y: 6, w: 3, counter: true, items: [{ k: 'soc', x: 9 }, { k: 'miniplant', x: 2 }] },
+    { id: 'shelf-soc', k: 'bookshelf', x: 40, y: 3 },
+    { id: 'plant', k: 'plant', x: 32, y: 3, flowers: true },
+    { id: 'plant', k: 'plant', x: 40, y: 9 },
+    { id: 'sofa-soc', k: 'sofa', x: 35, y: 9, w: 2, color: '#b6bbe6' },
     // kitchen
     { id: 'oven', k: 'oven', x: 1, y: 13 }, { id: 'oven', k: 'oven', x: 2, y: 13 },
     { id: 'fridge', k: 'fridge', x: 9, y: 13 },
     { id: 'island', k: 'counter', x: 2, y: 16, w: 4, counter: true, front: '#bfe8d4', items: [{ k: 'bowl', x: 3 }, { k: 'cupcakes', x: 20 }, { k: 'dough', x: 46 }] },
-    { id: 'counter-biscuit', k: 'counter', x: 8, y: 16, w: 2, counter: true, front: '#ffd8a8', items: [{ k: 'dough', x: 8 }] },
+    { id: 'counter-biscuit', k: 'counter', x: 8, y: 16, w: 2, counter: true, front: '#ffd8a8', items: [{ k: 'dough', x: 1 }, { k: 'pc', x: 17 }] },
     { id: 'sacks', k: 'sacks', x: 1, y: 20 },
     { id: 'plant', k: 'plant', x: 10, y: 20 },
     // lobby
@@ -76,6 +86,7 @@
     { k: 'shelfjars', x: 3, y: 11 }, { k: 'poster', x: 8, y: 11, c: '#ffd77a' },
     { k: 'logo', x: 14, y: 11 }, { k: 'menu', x: 12, y: 11 },
     { k: 'poster', x: 25, y: 11, c: '#b8a4ff' }, { k: 'clock', x: 30, y: 11 },
+    { k: 'screens', x: 33, y: 1 }, { k: 'screens', x: 36, y: 1 }, { k: 'clock', x: 39, y: 1 },
   ];
   const RUGS = [{ x: 6, y: 7, w: 6, h: 2, c: '#ffc9dc' }, { x: 15, y: 17, w: 4, h: 2, c: '#d9caff' }, { x: 25, y: 7, w: 4, h: 2, c: '#c8f0d8' }, { x: 16, y: 20, w: 2, h: 1, c: '#ffb3cf', mat: true }];
   const DOOR = { x: 16, y: 21, w: 2 };
@@ -86,7 +97,7 @@
 
   // ---------- pre-rendered layers ----------
   let mapCv = null;
-  const furnCv = new Map();
+  const furnCv = new Map(), propCv = new Map();
   function wallPart(x, y) {
     if (!isWall(x, y)) return null;
     if (y + 1 < MH && !isWall(x, y + 1)) return 'low';
@@ -121,9 +132,10 @@
     for (let i = x + 8; i < x + w - 6; i += 10) { g.fillRect(i, y + h / 2 - 1, 3, 3); g.fillRect(i + 1, y + h / 2 - 2, 1, 5); g.fillRect(i - 1, y + h / 2, 5, 1); }
     g.fillRect(x + 4, y + 3, w - 8, 1); g.fillRect(x + 4, y + h - 4, w - 8, 1);
   }
+  const WIDE = ['window', 'board', 'logo', 'menu', 'shelfjars', 'screens'];
   function drawDecor(g, d) {
     const px = d.x * T, py = d.y * T;
-    const B = new SPR.Buf(d.k === 'window' || d.k === 'board' || d.k === 'logo' || d.k === 'menu' || d.k === 'shelfjars' ? 32 : 16, 32);
+    const B = new SPR.Buf(WIDE.includes(d.k) ? 32 : 16, 32);
     switch (d.k) {
       case 'window':
         B.rect(3, 4, 26, 22, '#ffffff'); B.rect(5, 6, 22, 18, '#bfe6ff'); B.rect(5, 15, 22, 9, '#dff3ff');
@@ -151,6 +163,12 @@
         B.rect(2, 4, 28, 20, '#5a3f4f'); B.rect(2, 4, 28, 1, '#7a5a6e');
         for (let i = 0; i < 4; i++) { B.rect(5, 8 + i * 4, 12, 1, '#fffaf3'); B.rect(22, 8 + i * 4, 4, 1, '#ffd77a'); }
         B.outline(); break;
+      case 'screens': // the SOC video wall: a map of sign-ins and a line chart
+        B.rect(1, 3, 30, 22, '#5b4f6e'); B.rect(2, 4, 28, 20, '#2f2a4a');
+        for (const [x, y] of [[6, 9], [9, 8], [12, 10], [15, 8], [20, 9], [24, 11], [8, 13], [22, 13]]) B.rect(x, y, 2, 1, '#6f6fa8');
+        B.set(10, 9, '#86f0c2'); B.set(21, 10, '#86f0c2'); B.set(25, 12, '#ff5f8f');
+        for (let i = 0; i < 24; i++) B.set(4 + i, 21 - Math.round(2 + 2 * Math.sin(i * 0.7) + (i > 16 ? (i - 16) * 0.5 : 0)), '#8fc9ff');
+        B.rect(2, 24, 28, 2, '#4a3f5e'); B.outline(); break;
       case 'shelfjars':
         B.rect(1, 18, 30, 2, '#d6a27a');
         [['#ffd77a', 4], ['#ff9cc2', 11], ['#86dcb8', 18], ['#b8a4ff', 25]].forEach(([c, x]) => { B.rect(x, 11, 5, 7, '#f5fbff'); B.rect(x + 1, 13, 3, 5, c); B.rect(x, 10, 5, 1, '#d6a27a'); });
@@ -188,7 +206,7 @@
     if (f && f.counter) { const beyond = W.npcs.find(n => n.visible && n.x === fx + dx && n.y === fy + dy); if (beyond) return { npc: beyond }; }
     if (f) return { furn: f };
     if (isWall(fx, fy)) {
-      const d = DECOR.find(d => fx >= d.x && fx < d.x + (['window', 'board', 'logo', 'menu', 'shelfjars'].includes(d.k) ? 2 : 1) && (fy === d.y || fy === d.y + 1));
+      const d = DECOR.find(d => fx >= d.x && fx < d.x + (WIDE.includes(d.k) ? 2 : 1) && (fy === d.y || fy === d.y + 1));
       if (d) return { decor: d };
       if (fx >= DOOR.x && fx < DOOR.x + DOOR.w && fy === DOOR.y) return { door: true };
     }
@@ -303,7 +321,7 @@
     g.drawImage(mapCv, 0, 0);
     const list = [];
     for (const f of FURN) list.push({ y: (f.y + 1) * T, z: 0, draw: () => { const s = furnCv.get(f); g.drawImage(s.cv, f.x * T + s.ox, f.y * T + s.oy); furnExtra(g, f); } });
-    for (const q of W.props) if (q.visible) list.push({ y: (q.y + 1) * T, z: 0, draw: () => { const s = SPR.furniture(q.k, q); g.drawImage(s.cv, q.x * T + s.ox, q.y * T + s.oy); } });
+    for (const q of W.props) if (q.visible) list.push({ y: (q.y + 1) * T + (q.above ? 1 : 0), z: 0, draw: () => { let s = propCv.get(q.k); if (!s) { s = SPR.furniture(q.k, q); propCv.set(q.k, s); } g.drawImage(s.cv, q.x * T + s.ox, q.y * T + s.oy); } });
     for (const n of W.npcs) if (n.visible) list.push({ y: (n.y + 1) * T, z: 1, draw: () => drawCritter(g, n.spec, n.x * T, n.y * T, n.dir, 0, (Math.floor(W.time * 1.6 + n.x) % 4 === 0) ? 0 : 0) });
     if (W.player && !W.attract) { const p = W.player; const ph = p.dist / (T * 0.9), fr = p.moving ? ((ph % 1) < 0.5 ? (Math.floor(ph) % 2 ? 1 : 2) : 0) : 0; list.push({ y: p.y + T, z: 2, draw: () => drawCritter(g, p.spec, p.x, p.y, p.dir, fr) }); }
     list.sort((a, b) => a.y - b.y || a.z - b.z);
@@ -321,9 +339,15 @@
         g.fillStyle = (r + f.x) % 2 ? '#86f0c2' : '#4b3f63'; g.fillRect(x + 3, y + 4 + r * 4, 1, 1);
       }
     }
-    if (f.id === 'mydesk' && W.glowPc) {
-      const a = 0.35 + 0.25 * Math.sin(W.time * 4);
-      g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(f.x * T + 10, f.y * T - 13, 11, 7);
+    if ((f.id === 'mydesk' && W.glowPc === true) || (W.glowPc && W.glowPc.id === f.id)) {
+      const a = 0.35 + 0.25 * Math.sin(W.time * 4), ix = f.id === 'mydesk' ? 9 : W.glowPc.item;
+      g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(f.x * T + ix + 1, f.y * T - 13, 11, 7);
+    }
+    if (f.id === 'phone' && W.ringing) {
+      const t = W.time * 9, j = Math.round(Math.sin(t) * 1);
+      g.fillStyle = '#ff7fae'; g.fillRect(f.x * T + 3 + j, f.y * T - 7, 10, 2);
+      const n = (W.time * 1.4) % 1, nx = f.x * T + 13 + n * 4, ny = f.y * T - 12 - n * 8;
+      g.fillStyle = '#4a3352'; g.fillRect(nx, ny, 1, 4); g.fillRect(nx - 2, ny + 3, 2, 2); g.fillRect(nx, ny, 3, 1);
     }
     if (f.k === 'catbed') {
       const t = (W.time * 0.7) % 3;

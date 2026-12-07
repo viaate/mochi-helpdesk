@@ -64,6 +64,7 @@
     duck: { fur: ['#ffe27a', '#fbfbfb', '#f7c6db'], beak: '#ff9e57', ears: 'tuft', tail: 'duck' },
     dog: { fur: ['#d39a66', '#f2e3cf', '#8f6a55'], ears: 'floppy', muzzle: '#f6e2c8', nose: EYE, tail: 'dog' },
     owl: { fur: ['#9cc97a', '#b9a3e6', '#c9a47e'], disc: '#f4f7df', ears: 'tufts', beak: '#f2a94a' },
+    hedgehog: { fur: ['#f2dcc0', '#f7e8f0', '#e6d2b0'], spikes: '#9a7058', inner: '#f6b6ca', ears: 'small', muzzle: '#fff6ea', nose: EYE },
   };
   const ACC_WHITE = '#fffdf8';
 
@@ -145,10 +146,23 @@
       if (S.ears === 'side') { const xs = side ? [13.5] : [2.6, 17.4]; for (const ex of xs) b.ell(ex, hy + 0.2, 2.3, 1.2, fur); }
       if (S.ears === 'tuft') b.ell(hx + (side ? 1 : 0), hy - 7, 1.1, 2.1, fur);
     };
+    // hedgehog spikes: a spiky dome behind the head (and over it, from behind)
+    if (S.spikes) {
+      const sc = S.spikes, sl = shade(sc, 0.32), cx = hx + (side ? 2.2 : 0), cy = hy - 0.6;
+      b.ell(cx, cy, side ? 8 : 8.6, 7.6, sc);
+      const a0 = side ? 1.1 : 1.04, a1 = side ? 2.3 : 1.96;
+      for (let a = a0; a <= a1; a += 0.12) {
+        const ang = Math.PI * a, ex = cx + Math.cos(ang) * (side ? 8 : 8.6), ey = cy + Math.sin(ang) * 7.6;
+        b.poly([[ex - Math.sin(ang) * 1.6, ey + Math.cos(ang) * 1.6], [ex + Math.sin(ang) * 1.6, ey - Math.cos(ang) * 1.6], [ex + Math.cos(ang) * 2.4, ey + Math.sin(ang) * 2.4]], sc);
+        b.set(ex, ey, sl);
+      }
+    }
     earsBehind();
     // shadow of the head on the body, then the head
     b.ell(hx, hy + 1, side ? 7.1 : 7.5, 6.6, shirtD, true);
     b.ell(hx, hy, side ? 7.2 : 7.6, 6.6, fur);
+    if (S.spikes && up) { b.ell(hx, hy - 0.3, 7.3, 6.5, S.spikes); for (const [x, y] of [[-4, -3], [-1, -4], [2, -3], [5, -2], [-3, 0], [1, -1], [4, 1], [-1, 2]]) b.set(hx + x, hy + y, shade(S.spikes, 0.32)); }
+    if (S.spikes && !up) { for (let x = Math.floor(hx - 5); x <= hx + 5; x += 2) b.set(x + (side ? 2 : 0), hy - 6, S.spikes); }
     if (S.sheep) {
       const wool = S.wool, woolD = '#efe4d2';
       const pts = side ? [[4, -4], [7, -6], [10.5, -6], [13.5, -4], [15, -1], [15, 2.5]] : [[3, -3], [5.5, -5.5], [8.5, -6.5], [11.5, -6.5], [14.5, -5.5], [17, -3]];
@@ -256,6 +270,7 @@
     k: { a: '#d2f2e2', b: '#fffaf1', hi: '#e4f8ee', kind: 'check' },       // kitchen
     l: { a: '#ffdbe8', b: '#fff6f9', hi: '#ffe9f1', kind: 'check' },       // lobby
     b: { a: '#fbd6bd', b: '#eebf9f', hi: '#fde5d4', kind: 'wood' },        // break room
+    c: { a: '#c9cdee', b: '#b6bbe6', hi: '#dcdff7', kind: 'carpet' },      // SOC (night-shift blue)
   };
   const WALLS = {
     o: { paper: '#fff0c4', pat: '#ffe49e', trim: '#e9c27a', base: '#d9a86a', motif: 'stripe' },
@@ -264,6 +279,7 @@
     k: { paper: '#d6f3e5', pat: '#ffffff', trim: '#9fd8bd', base: '#7fc3a3', motif: 'tile' },
     l: { paper: '#ffe2ec', pat: '#ffc9dc', trim: '#f4a3c0', base: '#e284a8', motif: 'stripe' },
     b: { paper: '#ffe6d4', pat: '#ffd3b6', trim: '#f2b48e', base: '#df9a72', motif: 'dot' },
+    c: { paper: '#d3d5f3', pat: '#c2c5ec', trim: '#9197d2', base: '#767cbf', motif: 'dot' },
   };
   const CAP = '#a98bb8', CAP_HI = '#c6aed2', CAP_LO = '#8b6e9b';
 
@@ -454,6 +470,52 @@
         b.rect(3, 6, 10, 7, '#fffaf3'); b.rect(3, 6, 10, 1, '#ffd77a'); b.rect(9, 8, 3, 3, '#8fc9ff'); b.rect(4, 9, 4, 1, '#c9b6ff'); b.rect(4, 11, 3, 1, '#c9b6ff');
         b.outline(); break;
       }
+      case 'phonestand': { // a little round table with the pink IT phone
+        b = new Buf(16, 26, PAD); oy = -10;
+        b.ell(8, 11, 7.5, 3.6, '#fffaf3'); b.ell(8, 10.4, 7, 2.8, '#ffffff'); b.rect(7, 14, 2, 10, '#d9c3b0'); b.rect(4, 24, 8, 2, '#d9c3b0');
+        b.rect(3, 6, 10, 5, '#ff9ec4'); b.rect(3, 6, 10, 1, '#ffc2da'); b.rect(6, 8, 4, 2, '#ffe6f0');
+        b.ell(4, 4.5, 2, 1.5, '#ff7fae'); b.ell(12, 4.5, 2, 1.5, '#ff7fae'); b.rect(4, 3, 8, 2, '#ff7fae');
+        b.outline(); break;
+      }
+      case 'stickynote': { // a yellow note stuck on a monitor
+        b = new Buf(16, 16, PAD); oy = -14;
+        b.rect(9, 1, 6, 6, '#ffe46a'); b.rect(9, 1, 6, 1, '#fff3a8'); b.rect(10, 3, 4, 1, '#c77d3a'); b.rect(10, 5, 3, 1, '#c77d3a');
+        b.outline(); break;
+      }
+      case 'unlockedpc': { // Marsha's screen, unlocked, with her email open
+        b = new Buf(16, 16, PAD); oy = -14;
+        b.rect(1, 1, 11, 7, '#ffffff'); b.rect(1, 1, 11, 1, '#7fb8ff'); b.rect(2, 3, 3, 4, '#e6eefc');
+        b.rect(6, 3, 5, 1, '#9b86b5'); b.rect(6, 5, 4, 1, '#c9b6ff'); b.set(11, 3, '#ff5f8f');
+        break;
+      }
+      case 'printout': { // papers left in the printer tray
+        b = new Buf(16, 16, PAD); oy = -6;
+        b.rect(3, 2, 10, 6, '#ffffff'); b.rect(4, 1, 9, 6, '#fffdf6'); b.rect(5, 3, 6, 1, '#ff5f8f'); b.rect(5, 5, 5, 1, '#c9b6ff');
+        b.outline(); break;
+      }
+      case 'phonetext': { // a phone on the counter with a text bubble popping up
+        b = new Buf(16, 18, PAD); oy = -10;
+        b.rect(3, 9, 6, 8, '#4a3352'); b.rect(4, 10, 4, 5, '#bfe6ff'); b.rect(4, 11, 3, 1, '#ffffff');
+        b.rect(8, 2, 7, 5, '#ffffff'); b.set(9, 7, '#ffffff'); b.rect(9, 3, 5, 1, '#ff8fb7'); b.rect(9, 5, 3, 1, '#c9b6ff');
+        b.outline(); break;
+      }
+      case 'usb': { // a USB stick on the floor
+        b = new Buf(16, 16, PAD); oy = 0;
+        b.rect(4, 8, 7, 4, '#7fb8ff'); b.rect(4, 8, 7, 1, '#a9d4ff'); b.rect(11, 9, 3, 2, '#d9d0e2'); b.rect(5, 10, 4, 1, '#ffffff');
+        b.outline(); break;
+      }
+      case 'doorwedge': { // a flour sack propping the front door open
+        b = new Buf(16, 22, PAD); oy = -6;
+        b.ell(8, 14, 5, 6.5, '#f6ecd8'); b.rect(5, 13, 6, 2, '#d6b98a'); b.rect(6, 7, 4, 2, '#efe2c8'); b.rect(6, 17, 4, 1, '#ff9cc2');
+        b.outline(); break;
+      }
+      case 'gate': { // a velvet rope across the SOC doorway
+        b = new Buf(16, 26, PAD); oy = -10;
+        b.rect(6, 4, 4, 18, '#ffd77a'); b.rect(6, 4, 1, 18, '#fff0b0'); b.ell(8, 4, 2.6, 2.4, '#ffd77a'); b.rect(4, 22, 8, 3, '#e8b84a');
+        b.rect(0, 9, 16, 2, '#ff7fae'); b.rect(0, 11, 16, 1, '#e0558c');
+        b.rect(1, 13, 5, 4, '#ffffff'); b.rect(2, 14, 3, 1, '#ff5f8f');
+        b.outline(); break;
+      }
       default: b = new Buf(16, 16, PAD); oy = 0; b.rect(2, 2, 12, 12, '#f0f'); break;
     }
     return { cv: b.canvas(), ox: -PAD, oy };
@@ -466,6 +528,14 @@
       b.rect(x + 2, 2, 5, 1, '#ffffff'); b.rect(x + 2, 4, 7, 1, shade('#a9d9f7', -0.15)); b.rect(x + 5, 9, 3, 2, shade(bez, -0.15));
       if (k === 'mypc') { b.set(x + 10, 0, '#ff5f8f'); b.set(x + 11, 1, '#ff5f8f'); b.set(x + 9, 1, '#ff5f8f'); }
       b.rect(x + 1, 13, 10, 3, '#ffffff'); b.rect(x + 1, 13, 10, 1, '#e9e2f5');
+    }
+    if (k === 'soc') { // SOC dual monitors with a graph and an alert dot
+      for (const dx of [0, 14]) {
+        b.rect(x + dx, 0, 13, 9, '#5b4f6e'); b.rect(x + dx + 1, 1, 11, 7, '#2f2a4a');
+        for (let i = 0; i < 9; i++) b.set(x + dx + 2 + i, 6 - ((i * 3 + dx) % 4), dx ? '#86f0c2' : '#8fc9ff');
+        b.rect(x + dx + 5, 9, 3, 2, '#4a3f5e');
+      }
+      b.set(x + 24, 2, '#ff5f8f'); b.rect(x + 3, 13, 22, 3, '#ffffff'); b.rect(x + 3, 13, 22, 1, '#e9e2f5');
     }
     if (k === 'mug') { b.rect(x, 11, 3, 3, it.c || '#b8a4ff'); b.set(x + 3, 12, it.c || '#b8a4ff'); }
     if (k === 'papers') { b.rect(x, 11, 6, 4, '#ffffff'); b.rect(x + 1, 12, 4, 1, '#c9b6ff'); b.rect(x + 1, 13, 3, 1, '#c9b6ff'); }

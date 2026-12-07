@@ -40,8 +40,9 @@
     throw new PSError('The string is missing the terminator: ' + (dbl ? '"' : "'") + '.', 'ParserError');
   }
   const STOP = ' \t\r\n|;,(){}\'"\u2018\u2019\u201c\u201d';
-  function tokenize(src) {
+  function tokenize(src, hashKeys) {
     const T = []; let i = 0; const n = src.length;
+    const stop = hashKeys ? STOP + '=' : STOP; // inside @{ } a key ends at '=' even with no spaces: @{LogName='Security'}
     while (i < n) {
       const c = src[i];
       if (c === '\n') { T.push({ t: 'semi' }); i++; continue; }
@@ -74,7 +75,7 @@
         if (src[j] === ':') { tok.colon = true; j++; }
         T.push(tok); i = j; continue;
       }
-      let j = i; while (j < n && !STOP.includes(src[j])) j++;
+      let j = i; while (j < n && !stop.includes(src[j])) j++;
       const v = src.slice(i, j);
       if (/^-?\d+(\.\d+)?$/.test(v)) T.push({ t: 'num', v: Number(v) }); else T.push({ t: 'word', v });
       i = j;
@@ -258,17 +259,18 @@
     return String(v);
   }
   function tableLines(objs, keys) {
-    const W = keys.map(k => Math.min(46, Math.max(k.length, ...objs.map(o => cell(getProp(o, k)).length))));
+    const c1 = v => { const x = cell(v); const i = x.indexOf('\n'); return i < 0 ? x : x.slice(0, i).replace(/\s+$/, '') + '...'; };
+    const W = keys.map(k => Math.min(46, Math.max(k.length, ...objs.map(o => c1(getProp(o, k)).length))));
     const fit = (s, w) => s.length > w ? s.slice(0, w - 3) + '...' : s;
     const row = vals => vals.map((s, i) => i === keys.length - 1 ? s : fit(s, W[i]).padEnd(W[i])).join(' ').replace(/\s+$/, '');
-    return ['', row(keys), row(keys.map(k => '-'.repeat(k.length))), ...objs.map(o => row(keys.map(k => cell(getProp(o, k))))), ''];
+    return ['', row(keys), row(keys.map(k => '-'.repeat(k.length))), ...objs.map(o => row(keys.map(k => c1(getProp(o, k))))), ''];
   }
   function listLines(objs, keys) {
     const out = [''];
     for (const o of objs) {
       const ks = keys || Object.keys(o);
       const kw = Math.max(...ks.map(k => k.length));
-      for (const k of ks) out.push(k.padEnd(kw) + ' : ' + cell(getProp(o, k)));
+      for (const k of ks) { const v = cell(getProp(o, k)).split('\n'); out.push(k.padEnd(kw) + ' : ' + v[0]); for (const x of v.slice(1)) out.push(' '.repeat(kw + 3) + x); }
       out.push('');
     }
     return out;
@@ -279,7 +281,9 @@
     const flush = () => {
       if (!run.length) return;
       const keys = Object.keys(run[0]);
-      if (keys.length <= 4 && !run[0].__ad) lines.push(...tableLines(run, keys)); else lines.push(...listLines(run));
+      if (run[0].__head) lines.push('', run[0].__head);
+      if (run[0].__table) lines.push(...tableLines(run, run[0].__table));
+      else if (keys.length <= 4 && !run[0].__ad) lines.push(...tableLines(run, keys)); else lines.push(...listLines(run));
       run = [];
     };
     for (const v of values) {
@@ -782,7 +786,7 @@
         case 'word': return t.v;
         case 'var': return this.varPath(t.name, t.path);
         case 'block': return { __block: t.text };
-        case 'hash': { const o = {}; for (const st of splitOn(tokenize(t.text), 'semi')) { if (!st.length) continue; if (st[1] && st[1].t === 'assign') o[st[0].v] = await this.evalArg(st.slice(2).filter(x => x.t !== 'comma')); } return o; }
+        case 'hash': { const o = {}; for (const st of splitOn(tokenize(t.text, true), 'semi')) { if (!st.length) continue; if (st[1] && st[1].t === 'assign') o[st[0].v] = await this.evalArg(st.slice(2).filter(x => x.t !== 'comma')); } return o; }
         case 'sub': {
           const res = [];
           for (const s of parseStatements(tokenize(t.text))) { if (s.kind === 'assign') { this.vars[lc(s.name)] = unwrap(await this.runPipeline(s.pipe)); } else res.push(...await this.runPipeline(s.pipe)); }
@@ -869,8 +873,10 @@
         }
         return out;
       }
-      const a = await this.coerce(spec, named);
-      return await spec.run(this, a, input || []);
+      try {
+        const a = await this.coerce(spec, named);
+        return await spec.run(this, a, input || []);
+      } catch (e) { if (e instanceof PSError && !e.cmd) e.cmd = spec.name; throw e; } // errors name the command that failed, not the last one in the pipeline
     }
     async runPipeline(pipe) {
       let items = null;
@@ -922,7 +928,7 @@
           else for (const l of formatValues(res)) this.out(l, 'out');
         } catch (e) {
           const first = s.pipe.find(x => x.kind === 'cmd');
-          this.printError(e, e.cat === 'ParserError' ? '' : (cmdName || (first && first.name) || ''));
+          this.printError(e, e.cat === 'ParserError' ? '' : (e.cmd || cmdName || (first && first.name) || ''));
         } finally {
           this.host.changed && this.host.changed();
         }
@@ -953,5 +959,6 @@
   function typeName(t) { return { string: 'System.String', bool: 'System.Boolean', list: 'System.String[]', int: 'System.Int32', any: 'System.Object', filter: 'System.String', hash: 'System.Collections.Hashtable' }[t] || 'System.Object'; }
   function unwrap(res) { return res.length === 0 ? null : res.length === 1 ? res[0] : res; }
 
-  window.PS = { Session, tokenize, parseExpr, SecureString, CMDS, fmtDate };
+  window.PS = { Session, tokenize, parseExpr, SecureString, CMDS, fmtDate,
+    lib: { def, P, PSError, hide, list, lc, str, isObj, wild, getProp, truthy, fmtDate, tableLines, listLines, FILES, HELP_INDEX, CMDS, ALIAS, need, cell } };
 })();

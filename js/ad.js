@@ -230,10 +230,14 @@
 
   // ---------- rules ----------
   const POLICY = { min: 8 };
-  function passwordProblem(pwd, sam) {
+  // The minimum length comes from the domain's Group Policy (sec.js) when there is one, so raising it in GPMC really matters.
+  const minLen = w => (window.SEC && w && w.gpo) ? window.SEC.minPwLen(w) : POLICY.min;
+  function passwordProblem(pwd, sam, w) {
     pwd = String(pwd || '');
+    const min = minLen(w);
+    if (window.SEC && w && w.gpo && window.SEC.domainPolicy(w).PasswordComplexity === false) return pwd.length < min ? `Too short: it needs at least ${min} characters.` : '';
     const kinds = [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(re => re.test(pwd)).length;
-    if (pwd.length < POLICY.min) return `Too short: it needs at least ${POLICY.min} characters.`;
+    if (pwd.length < min) return `Too short: it needs at least ${min} characters.`;
     if (kinds < 3) return 'Needs 3 of these 4: UPPERCASE, lowercase, numbers, symbols.';
     if (sam && sam.length >= 3 && lc(pwd).includes(lc(sam))) return 'It can\'t contain the logon name.';
     return '';
@@ -260,7 +264,7 @@
   function setPassword(w, o, pwd, opts, by) {
     need(o); opts = opts || {};
     if (o.type === 'computer') { o.pwdSet = Date.now(); stamp(w, o, 'resetpwd', by); return; }
-    const p = passwordProblem(pwd, o.sam);
+    const p = passwordProblem(pwd, o.sam, w);
     if (p) throw new ADError(PWD_MSG, 'PasswordPolicy', p);
     o.pwd = String(pwd); o.pwdSet = Date.now(); o.badPwd = 0;
     if (opts.mustChange !== undefined) o.mustChange = !!opts.mustChange; else o.mustChange = false;
@@ -296,7 +300,7 @@
     if (/["\/\\\[\]:;|=,+*?<>@]/.test(sam)) throw new ADError('The name provided is not a properly formed account name.', 'InvalidData');
     if (w.objects.some(o => lc(o.sam) === lc(sam))) throw new ADError('The specified account already exists', 'ResourceExists');
     if (w.objects.some(o => normDN(o.parent) === normDN(c.dn) && lc(o.name) === lc(name))) throw new ADError('An attempt was made to add an object to the directory with a name that is already in use', 'ResourceExists');
-    if (spec.pwd != null && spec.pwd !== '') { const p = passwordProblem(spec.pwd, sam); if (p) throw new ADError(PWD_MSG, 'PasswordPolicy', p); }
+    if (spec.pwd != null && spec.pwd !== '') { const p = passwordProblem(spec.pwd, sam, w); if (p) throw new ADError(PWD_MSG, 'PasswordPolicy', p); }
     if (spec.enabled && !spec.pwd) throw new ADError(PWD_MSG, 'PasswordPolicy', 'An account can\'t be enabled without a password. Add -AccountPassword.');
     let id = lc(sam); if (byId(w, id)) { let n = 2; while (byId(w, id + '~' + n)) n++; id += '~' + n; } // a renamed user may still hold this id
     const u = { id, type: 'user', sam, name, given: spec.given || '', surname: spec.surname || '', display: spec.display || '', upn: spec.upn || '',
@@ -406,6 +410,6 @@
   window.AD = {
     DOMAIN, ROOT, NETBIOS, OU, ADError, POLICY, PWD_MSG,
     lc, normDN, seed, clone, byId, findGroup, user, comp, dnOf, container, parentDN, isUnder, canonical, children, groupsOf, membersOf, primaryGroupId,
-    resolve, passwordProblem, read, unlock, setEnabled, setPassword, setAttrs, createUser, createGroup, createOU, removeContainer, remove, addMember, removeMember, move, renameUser, addComputerRaw, modifiedIds,
+    resolve, passwordProblem, minLen, read, unlock, setEnabled, setPassword, setAttrs, createUser, createGroup, createOU, removeContainer, remove, addMember, removeMember, move, renameUser, addComputerRaw, modifiedIds,
   };
 })();

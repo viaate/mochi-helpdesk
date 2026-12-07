@@ -1,0 +1,160 @@
+/* wf.css: Windows Defender Firewall with Advanced Security (wf.msc). Builds on aduc.css (.mmc frame, .xd dialogs,
+   .xmenus) and only adds what wf.msc has on top: the Actions pane, the overview pages, the New Rule Wizard,
+   the IP address lists and the rule property sheets. Light theme, like Windows Server 2025. */
+.win11 .wf { container: wf / inline-size; font-family: 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif; }
+.win11 .wf .mmc-desc[hidden] { display: none; }
+.win11 .wf .mmc-desc { padding: 4px 8px; background: #fff; }
+.win11 .wf .mmc-desc .dc { color: #4c4c4c; overflow: hidden; text-overflow: ellipsis; }
+.win11 .wf .mmc-tree { width: 270px; }
+.win11 .wf .mmc-lv tr.wf-off td { color: #000; }
+.win11 .wf .mmc-status { height: 20px; padding: 2px 8px; }
+
+/* the Actions pane */
+.win11 .wf .wf-asplit { flex: none; width: 4px; cursor: col-resize; background: var(--x-face); }
+.win11 .wf .wf-act { flex: none; width: 210px; min-width: 110px; max-width: 45%; overflow: auto; background: #fff; border-left: 1px solid #e3e3e3; }
+.win11 .wf.noact .wf-act, .win11 .wf.noact .wf-asplit { display: none; }
+.win11 .wf .wf-ah { height: 23px; padding: 3px 8px; font-weight: 600; color: #000; background: #fff; border-bottom: 1px solid #e3e3e3; white-space: nowrap; }
+.win11 .wf .wf-ash { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; padding: 0 6px 0 8px; font-weight: 600; text-align: left; color: #000;
+  background: linear-gradient(#f7f9fc, #e7ecf3); border-bottom: 1px solid #d3dbe6; border-radius: 0; }
+.win11 .wf .wf-ash span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .wf .wf-ash i { flex: none; width: 12px; height: 12px; color: #3d4b5c; }
+.win11 .wf .wf-ash i svg { width: 12px; height: 12px; }
+.win11 .wf .wf-ash:hover { background: linear-gradient(#eef4fb, #dbe6f3); }
+.win11 .wf .wf-asb { padding: 2px 0 6px; }
+.win11 .wf .wf-as.fold .wf-asb { display: none; }
+.win11 .wf .wf-ai { display: flex; align-items: center; gap: 6px; width: calc(100% - 8px); height: 21px; margin: 0 4px; padding: 0 4px 0 12px; text-align: left; color: #000;
+  border: 1px solid transparent; border-radius: 0; white-space: nowrap; }
+.win11 .wf .wf-ai span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.win11 .wf .wf-ai:hover:not(:disabled), .win11 .wf .wf-ai.on { background: var(--x-hot); border-color: var(--x-sel); }
+.win11 .wf .wf-ai:disabled { color: #9b9b9b; }
+.win11 .wf .wf-ai:disabled .ic svg { filter: grayscale(1); opacity: .4; }
+.win11 .wf .wf-aa { flex: none; width: 10px; height: 10px; color: #333; }
+.win11 .wf .wf-aa svg { width: 10px; height: 10px; }
+
+/* the overview pages (root node and Monitoring) */
+.win11 .wf .wf-ov { flex: 1; min-height: 0; overflow: auto; padding: 8px 14px 18px; background: #fff; user-select: text; }
+.win11 .wf .wf-ovt { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; font-size: 13px; }
+.win11 .wf .wf-ovt b { font-weight: 600; min-width: 0; }
+.win11 .wf .ic.big, .win11 .wf .ic.big svg { width: 32px; height: 32px; }
+.win11 .wf .wf-intro { margin: 0 0 12px; }
+.win11 .wf .wf-sec { margin: 0 0 10px; }
+.win11 .wf .wf-sh { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 4px 0 8px; font-weight: 600; text-align: left; color: #000;
+  background: linear-gradient(#f7f9fc, #e7ecf3); border: 1px solid #d3dbe6; border-radius: 0; }
+.win11 .wf .wf-sh span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .wf .wf-shc { flex: none; width: 16px; height: 16px; display: grid; place-items: center; color: #3d4b5c; background: #fff; border: 1px solid #a9b6c6; border-radius: 50%; }
+.win11 .wf .wf-shc svg { width: 10px; height: 10px; }
+.win11 .wf .wf-sb { padding: 8px 8px 2px 14px; }
+.win11 .wf .wf-sec.fold .wf-sb { display: none; }
+.win11 .wf .wf-prof { margin: 0 0 10px; }
+.win11 .wf .wf-prof > b { display: block; margin: 0 0 3px; font-weight: 600; }
+.win11 .wf .wf-li { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0 3px 14px; }
+.win11 .wf .wf-li .ic { margin-top: 0; }
+.win11 .wf .wf-a { color: #0066cc; text-decoration: none; cursor: pointer; outline: none; }
+.win11 .wf .wf-a:hover { text-decoration: underline; }
+.win11 .wf .wf-a:focus-visible { outline: 1px dotted #000; outline-offset: 1px; }
+.win11 .wf .wf-pl { margin: 6px 0 4px; }
+.win11 .wf .wf-ll { margin: 2px 0 2px 14px; }
+.win11 .wf .wf-gs h4 { margin: 6px 0 3px; font-size: 12px; font-weight: 600; }
+.win11 .wf .wf-gs p { margin: 0 0 4px; max-width: 78ch; }
+.win11 .wf .wf-gs .wf-ll { margin-bottom: 2px; }
+.win11 .wf .wf-kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 3px 16px; margin: 0 0 4px; }
+.win11 .wf .wf-kv span { overflow-wrap: anywhere; }
+
+/* small windows: the Actions pane goes first, then the tree gets narrower */
+@container wf (max-width: 640px) { .win11 .wf .wf-act, .win11 .wf .wf-asplit { display: none; } }
+@container wf (max-width: 480px) { .win11 .wf .mmc-tree { max-width: 38%; } .win11 .wf .wf-ov { padding: 6px 8px 12px; } }
+
+/* ---------- dialogs (shared bits) ---------- */
+.win11 .wf-dlg .ic.big, .win11 .wf-dlg .ic.big svg { width: 32px; height: 32px; }
+.win11 .wf-dlg p { margin: 0 0 8px; }
+.win11 .wf-dlg .wf-q { margin: 2px 0 6px; }
+.win11 .wf-dlg .wf-o { margin: 0 0 10px; }
+.win11 .wf-dlg .wf-o > .xc { margin: 0 0 3px; }
+.win11 .wf-dlg .wf-ox { margin: 0 0 4px 19px !important; }
+.win11 .wf-dlg .wf-ox.xrow { margin-top: 4px !important; }
+.win11 .wf-dlg .wf-ex { color: #000; }
+.win11 .wf-dlg .wf-exg { display: flex; gap: 12px; margin: 4px 0 8px; }
+.win11 .wf-dlg .wf-exg > span:first-child { flex: none; }
+.win11 .wf-dlg .wf-exg > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.win11 .wf-dlg .wf-lm { margin: 12px 0 0; }
+.win11 .wf-dlg .wf-fg { display: flex; align-items: flex-start; gap: 12px; }
+.win11 .wf-dlg .wf-fg > .ic.big { margin-top: 2px; }
+.win11 .wf-dlg .wf-fgc { flex: 1; min-width: 0; }
+.win11 .wf-dlg .wf-fgc > .xl { margin: 2px 0 3px; }
+.win11 .wf-dlg .wf-fgc > .xt { margin-bottom: 6px; }
+.win11 .wf-dlg .wf-fgc > .xc { margin: 3px 0 5px; }
+.win11 .wf-dlg .xrow.sp > span { min-width: 0; }
+.win11 .wf-dlg .xrow.sp > .xb, .win11 .wf-dlg .xrow > .xb { flex: none; }
+.win11 .wf-dlg .wf-mt { margin-top: 10px; }
+.win11 .wf-dlg .wf-pre { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 6px 8px; background: #fff; border: 1px solid #cfdcec; }
+.win11 .wf-dlg .wf-pre .ic { margin-top: 0; }
+
+/* protocol and ports grid */
+.win11 .wf-dlg .wf-pg { display: grid; grid-template-columns: 112px minmax(0, 200px); gap: 5px 8px; align-items: center; margin: 2px 0 6px; }
+.win11 .wf-dlg .wf-pg.wide { grid-template-columns: 150px minmax(0, 1fr); }
+.win11 .wf-dlg .wf-pg > .xl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 .wf-dlg .wf-pg .wf-num { width: 64px; }
+.win11 .wf-dlg .wf-pg .wf-ex { margin: -2px 0 4px; }
+.win11 .wf-dlg .wf-icmp { margin: 8px 0 2px; }
+
+/* IP address lists */
+.win11 .wf-dlg .wf-al { display: flex; gap: 8px; margin: 3px 0 8px 19px; }
+.win11 .wf-dlg .wf-alist { flex: 1; min-width: 0; height: 76px; overflow: auto; padding: 1px 0; background: #fff; border: 1px solid #828790; outline: none; }
+.win11 .wf-dlg .wf-alist.dis { background: #f4f4f4; border-color: #c4c4c4; color: #838383; }
+.win11 .wf-dlg .wf-ali { height: 18px; padding: 0 4px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 .wf-dlg .wf-ali.sel { background: var(--x-dsel); }
+.win11 .wf-dlg .wf-alist:focus .wf-ali.sel { background: #0078d7; color: #fff; }
+.win11 .wf-dlg .wf-alist.dis .wf-ali.sel { background: transparent; color: inherit; }
+.win11 .wf-dlg .wf-alb { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.win11 .wf-dlg .wf-ift { margin: 4px 0 12px; }
+
+/* ---------- New Inbound/Outbound Rule Wizard ---------- */
+.win11 .wf-wiz { height: 530px; container-type: inline-size; }
+.win11 .wf-wiz .xd-b { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.win11 .wf-wiz .wf-wh { flex: none; display: flex; align-items: flex-start; gap: 10px; min-height: 60px; padding: 10px 12px 8px 14px; background: #fff; border-bottom: 1px solid #a0a0a0; }
+.win11 .wf-wiz .wf-wht { flex: 1; min-width: 0; }
+.win11 .wf-wiz .wf-wtt { display: block; font-weight: 700; }
+.win11 .wf-wiz .wf-wtd { display: block; margin: 4px 0 0 14px; }
+.win11 .wf-wiz .wf-wm { flex: 1; min-height: 0; display: flex; }
+.win11 .wf-wiz .wf-steps { flex: none; width: 168px; padding: 12px 8px 10px 14px; overflow: auto; }
+.win11 .wf-wiz .wf-steps > b { display: block; font-weight: 700; color: #003399; }
+.win11 .wf-wiz .wf-stl { list-style: none; margin: 6px 0 0; padding: 0; }
+.win11 .wf-wiz .wf-stl li { position: relative; padding: 2px 0 2px 15px; }
+.win11 .wf-wiz .wf-stl li::before { content: ''; position: absolute; left: 3px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: #1a6fd1; }
+.win11 .wf-wiz .wf-stl li.on { font-weight: 700; }
+.win11 .wf-wiz .wf-wc { flex: 1; min-width: 0; overflow: auto; padding: 12px 16px 12px 6px; }
+.win11 .wf-wiz .xd-f { border-top: 1px solid #dfdfdf; padding-top: 10px; }
+.win11 .wf-wiz .wf-grp { max-width: 320px; }
+.win11 .wf-wiz .wf-prow { display: flex; align-items: center; gap: 8px; }
+.win11 .wf-wiz .wf-prow .xc { flex: none; margin: 3px 0; }
+.win11 .wf-wiz .wf-prow .xt { flex: 1; min-width: 0; max-width: 260px; }
+.win11 .wf-wiz .wf-prx { margin: 2px 0 0 150px; }
+.win11 .wf-wiz .wf-svc { margin-top: 18px; }
+.win11 .wf-wiz .wf-nm .xl { margin: 2px 0 3px; }
+.win11 .wf-wiz .wf-nm .xt { max-width: 440px; margin-bottom: 10px; }
+.win11 .wf-wiz .wf-pdl { height: 210px; }
+.win11 .wf-wiz .wf-pdl td .xc { margin: 0; align-items: center; }
+.win11 .wf-wiz .wf-pdl td .xc input { margin: 0; }
+@container (max-width: 520px) {
+  .win11 .wf-wiz .wf-steps { display: none; }
+  .win11 .wf-wiz .wf-wc { padding-left: 12px; }
+  .win11 .wf-wiz .wf-prx { margin-left: 19px; }
+  .win11 .wf-wiz .wf-wh .ic.big { display: none; }
+}
+
+/* ---------- IP Address box ---------- */
+.win11 .wf-ip .xd-b { padding: 12px 14px 8px; }
+.win11 .wf-ip .xd-b > .xc { margin: 6px 0 4px; }
+.win11 .wf-ip .ind > .xt { max-width: 300px; }
+.win11 .wf-ip .wf-rng { display: grid; grid-template-columns: 40px minmax(0, 220px); gap: 6px 8px; align-items: center; margin: 4px 0 8px 19px; }
+.win11 .wf-ip .ind > .xs { max-width: 300px; margin: 2px 0 6px; }
+
+/* ---------- property sheets ---------- */
+.win11 .wf-props { height: 560px; }
+.win11 .wf-fwp { height: 540px; }
+.win11 .wf-props .xpanel .xfs, .win11 .wf-fwp .xpanel .xfs { margin: 0 0 10px; padding: 6px 10px 9px; }
+.win11 .wf-props .xpanel .xfs legend, .win11 .wf-fwp .xpanel .xfs legend { padding: 0 3px; }
+.win11 .wf-props .wf-al { margin-right: 0; }
+.win11 .wf-props .wf-alist { height: 64px; }
+.win11 .wf-props textarea.xt { margin-bottom: 4px; }
+.win11 .wf-props .wf-pg { grid-template-columns: 104px minmax(0, 1fr); }

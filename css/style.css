@@ -147,6 +147,7 @@ input::placeholder, textarea::placeholder { color: #b5a8bf; }
 .words dt { font-weight: 900; }
 .words dd { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ways.one { grid-template-columns: 1fr; }
 .ways section, .checkit { padding: 2px 14px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; min-width: 0; }
 .ways ol { margin: 6px 0; padding-left: 20px; line-height: 1.5; }
 .ways li { margin: 4px 0; }
@@ -288,3 +289,69 @@ input::placeholder, textarea::placeholder { color: #b5a8bf; }
 .filebtn:hover { background: var(--pink2); }
 .title .linkish { margin-top: 10px; padding: 4px 10px; font-size: 13px; background: transparent; border: 0; box-shadow: none; color: var(--pinkd); text-decoration: underline; }
 .title .linkish:hover { background: var(--pink2); }
+
+/* ---------- less typing: chips, paste buttons, one-click check ---------- */
+.chiphelp { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--ink2); }
+.pchips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
+.sticky .pchips button { padding: 3px 9px; font: 700 12px var(--mono); background: #fff; border-width: 2px; border-radius: 999px; box-shadow: 0 2px 0 var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sticky .pchips button:hover { background: var(--lav2); }
+.sticky .pchips button.pasted { background: var(--mint); }
+.sticky .where { margin: 4px 0 0; padding: 4px 8px; background: rgba(255, 255, 255, .7); border-radius: 8px; font-size: 13px; font-weight: 700; }
+.nbtns button.chk { flex-basis: 100%; background: var(--sky); }
+.nbtns button.chk:hover { background: #7bbcf7; }
+.code .topsh { display: inline-block; margin-top: 6px; padding: 3px 11px; font: 800 12px var(--ui); color: var(--ink); background: var(--mint); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 2px 0 var(--ink); cursor: pointer; }
+.code .topsh:hover { background: #6fd3a9; }
+.code .topsh:active { transform: translateY(2px); box-shadow: none; }
+pre.qc { max-height: 46vh; margin: 10px 0; padding: 12px 14px; overflow: auto; background: #012456; color: #eef3ff; font: 12.5px/1.5 var(--mono); border: 2.5px solid var(--ink); border-radius: 12px; white-space: pre; }
+.cmodal .card:has(pre.qc) { width: min(820px, 100%); }
+
+/* resolve: what did you find? */
+.fq { margin: 12px 0; padding: 10px 14px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; }
+.fq > p { margin: 0 0 8px; font-weight: 900; }
+.fopts { display: flex; flex-direction: column; gap: 6px; }
+.fopts button { text-align: left; padding: 7px 12px; font-weight: 700; font-size: 14px; box-shadow: 0 2px 0 var(--ink); }
+.fopts button.on { background: var(--lav); }
+.autonote { margin: 12px 0; padding: 8px 14px; background: var(--butter2); border: 2px dashed var(--ink); border-radius: 12px; font-size: 14px; }
+.autonote summary { cursor: pointer; font-weight: 900; }
+.autonote .an-t { margin: 8px 0 4px; }
+.autonote .an-h { margin: 8px 0 2px; font-weight: 900; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); }
+.autonote ul { margin: 0; padding-left: 20px; line-height: 1.45; }
+.autonote p { margin: 4px 0; }
+
+/* promotions and careers */
+.modal.promo-m .card { width: min(580px, 100%); text-align: center; background: linear-gradient(180deg, var(--butter2), var(--paper) 45%); }
+.promo h2 { margin: 6px 0 10px; font-size: 30px; color: var(--pinkd); }
+.promo .pdoes { font-weight: 700; font-size: 16px; }
+.pdl { display: grid; gap: 8px; margin: 12px 0; text-align: left; }
+.pdl div { padding: 8px 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; }
+.pdl dt { font-weight: 900; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink2); }
+.pdl dd { margin: 2px 0 0; font-weight: 700; }
+.shiftbox { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 8px; padding: 4px 16px 10px; background: var(--lav2); border: 2.5px solid var(--ink); border-radius: 14px; }
+.shiftbox h3 { margin: 10px 0 2px; }
+.shiftbox p { margin: 0; }
+.shiftbox button { flex: none; }
+.shiftbox button:disabled { opacity: .5; cursor: not-allowed; }
+.chh small { margin-left: 6px; padding: 1px 8px; background: var(--sky2); border: 1.5px solid var(--ink); border-radius: 999px; font: 800 11.5px var(--ui); vertical-align: middle; }
+
+/* wiki: tools guide and careers */
+.wk-tool { margin: 18px 0; padding: 2px 18px 12px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; scroll-margin-top: 10px; }
+.wk-tool h2 { margin-top: 14px !important; }
+.wk-opens { padding: 6px 10px; background: var(--sky2); border-radius: 10px; font-size: 14px; }
+.wk-tbl { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.wk-tbl th, .wk-tbl td { padding: 5px 8px; border: 1.5px solid var(--ink); text-align: left; vertical-align: top; }
+.wk-tbl th { background: var(--lav2); }
+.wk-jobs { list-style: none; padding: 0 !important; margin: 14px 0; display: flex; flex-direction: column; gap: 10px; counter-reset: job; }
+.wk-jobs > li { position: relative; padding: 4px 16px 10px 54px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; counter-increment: job; }
+.wk-jobs > li::before { content: counter(job); position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 28px; height: 28px; background: #f1ecf5; border: 2px solid var(--ink); border-radius: 50%; font: 700 14px var(--pix); }
+.wk-jobs > li.past::before { content: '\2713'; background: var(--mint); }
+.wk-jobs > li.now { background: var(--pink2); box-shadow: 0 4px 0 var(--ink); }
+.wk-jobs > li.now::before { background: var(--pink); }
+.wk-jobs h2 { margin: 12px 0 4px !important; font-size: 18px !important; }
+.wk-jobs p { margin: 4px 0; }
+.wk-jobs dl { display: grid; gap: 4px; margin: 6px 0 0; font-size: 13.5px; }
+.wk-jobs dl div { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.wk-jobs dt { flex: none; width: 110px; font-weight: 900; }
+.wk-jobs dd { flex: 1 1 180px; margin: 0; }
+.wk-you { margin-left: 6px; padding: 1px 9px; background: var(--pink); border: 2px solid var(--ink); border-radius: 999px; font: 800 12px var(--ui); vertical-align: middle; }
+@media (max-width: 600px) { .shiftbox { flex-direction: column; align-items: stretch; } .wk-jobs dl div { flex-direction: column; gap: 0; } }
+.wk-tiles a:nth-child(5) { background: var(--butter2); } .wk-tiles a:nth-child(6) { background: var(--sky2); } .wk-tiles a:nth-child(7) { background: var(--pink2); } .wk-tiles a:nth-child(8) { background: var(--lav2); }

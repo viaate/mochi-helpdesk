@@ -1,0 +1,161 @@
+/* gpmc.css: Group Policy Management (gpmc.msc) and the Group Policy Management Editor, Windows Server 2025 light theme.
+   The MMC frame, tree, lists, menus and Win32 dialog boxes come from aduc.css; this file only adds what these two consoles need.
+   Every selector starts with .win11 .gpm (the consoles) or .win11 .gpm-... (their dialog boxes). */
+
+/* ---------- shared bits ---------- */
+.win11 .gpm .gpm-ren { height: 18px; min-width: 120px; margin: 0 0 0 1px; padding: 0 2px; font: inherit; color: #000; background: #fff; border: 1px solid #000; border-radius: 0; outline: none; box-shadow: none; user-select: text; -webkit-user-select: text; }
+.win11 .gpm .mmc-lv .gpm-ren { flex: 1; }
+.win11 .gpm .gpm-b { min-width: 75px; height: 23px; padding: 0 9px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 0; font-size: 12px; white-space: nowrap; }
+.win11 .gpm .gpm-b:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+.win11 .gpm .gpm-b:active:not(:disabled) { background: #cce4f7; border-color: #005499; }
+.win11 .gpm .gpm-b:disabled { background: #cccccc; border-color: #bfbfbf; color: #838383; }
+.win11 .gpm .gpm-s { height: 23px; min-width: 0; max-width: 100%; padding: 0 4px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 0; font: inherit; color: #000; outline: none; }
+.win11 .gpm .gpm-s:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+.win11 .gpm .gpm-s:focus { border-color: #0078d7; }
+.win11 .gpm .gpm-s:disabled { background: #f0f0f0; border-color: #cccccc; color: #838383; }
+.win11 .gpm .gpm-s.gpm-wide { width: 300px; }
+.win11 .gpm .gpm-ta { width: 100%; resize: none; padding: 3px 4px; font: inherit; color: #000; background: #f0f0f0; border: 1px solid #c4c4c4; border-radius: 0; outline: none; }
+.win11 .gpm .gpm-sc { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 12px; user-select: text; -webkit-user-select: text; }
+.win11 .gpm .gpm-sc p { margin: 0 0 7px; }
+.win11 .gpm .gpm-sh { font-weight: 600; margin: 0 0 6px; }
+.win11 .gpm .gpm-hr { height: 0; margin: 12px 0 10px; border-top: 1px solid #d9d9d9; }
+.win11 .gpm .gpm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 2px 0 8px; }
+.win11 .gpm .gpm-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.win11 .gpm .gpm-btns .gpm-sp { flex: 1; min-width: 6px; }
+.win11 .gpm .mmc-lv.gpm-box { flex: none; height: 116px; margin: 4px 0 8px; border: 1px solid #828790; }
+.win11 .gpm .mmc-lv.gpm-box.small { height: 70px; }
+.win11 .gpm .mmc-lv.gpm-box.tall { height: 150px; }
+
+/* ---------- Group Policy Management: details pane = title, tab strip, page ---------- */
+.win11 .gpm-c .mmc-res { background: #fff; }
+.win11 .gpm-c .gpm-hd { flex: none; padding: 7px 10px 6px; font-size: 16px; line-height: 22px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 .gpm-c .gpm-tabs { flex: none; position: relative; z-index: 1; display: flex; flex-wrap: nowrap; align-items: flex-end; padding: 2px 6px 0; margin-bottom: -1px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.win11 .gpm-c .gpm-tab { flex: none; height: 21px; padding: 0 7px; margin: 0 -1px 0 0; background: #f0f0f0; border: 1px solid #d9d9d9; border-bottom: 0; border-radius: 0; font-size: 12px; white-space: nowrap; }
+.win11 .gpm-c .gpm-tab:hover:not(.on) { background: #d8eaf9; border-color: #c0dcf3; }
+.win11 .gpm-c .gpm-tab.on { position: relative; z-index: 2; height: 23px; margin-top: -2px; background: #fff; border-color: #d9d9d9; border-bottom: 1px solid #fff; }
+.win11 .gpm-c .gpm-pg { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 6px 6px; background: #fff; border: 1px solid #d9d9d9; }
+.win11 .gpm-c .gpm-pg > .mmc-lv { margin: 8px; border: 1px solid #d9d9d9; }
+.win11 .gpm-c .gpm-note { flex: none; padding: 8px 10px 0; }
+.win11 .gpm-c .gpm-dont { margin-top: 12px; }
+
+/* Linked Group Policy Objects: the list with the link-order arrows on its left */
+.win11 .gpm-c .gpm-lk { flex: 1; min-height: 0; display: flex; gap: 3px; padding: 8px 8px 8px 3px; }
+.win11 .gpm-c .gpm-lk .mmc-lv { border: 1px solid #d9d9d9; }
+.win11 .gpm-c .gpm-arr { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 25px; }
+.win11 .gpm-c .gpm-ab { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 0; }
+.win11 .gpm-c .gpm-ab svg { width: 16px; height: 16px; }
+.win11 .gpm-c .gpm-ab:hover:not(:disabled) { background: #e5f3ff; border-color: #cce8ff; }
+.win11 .gpm-c .gpm-ab:active:not(:disabled) { background: #cce8ff; border-color: #99d1ff; }
+.win11 .gpm-c .gpm-ab:disabled svg { filter: grayscale(1); opacity: .35; }
+
+/* GPO Details tab */
+.win11 .gpm-c .gpm-det { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 9px 10px; align-items: center; max-width: 640px; }
+.win11 .gpm-c .gpm-det > span { overflow-wrap: anywhere; }
+.win11 .gpm-c .gpm-det .gpm-top { align-self: start; padding-top: 3px; }
+.win11 .gpm-c .gpm-det .gpm-ta { height: 70px; }
+
+/* GPO Settings tab: the HTML report */
+.win11 .gpm-c .gpm-rep { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 18px; background: #fff; font-size: 11px; line-height: 15px; color: #000; outline: none; user-select: text; -webkit-user-select: text; }
+.win11 .gpm-c .gpm-rep .gpm-rname { padding: 2px 0 2px 11px; font-size: 15px; line-height: 20px; font-weight: 700; color: #333; overflow-wrap: anywhere; }
+.win11 .gpm-c .gpm-rep .gpm-rtop { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 10px; }
+.win11 .gpm-c .gpm-rep .gpm-rdt { flex: 1; min-width: 0; padding-left: 11px; color: #333; }
+.win11 .gpm-c .gpm-rep .gpm-rall { flex: none; padding-right: 10px; font-weight: 700; color: #000; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.win11 .gpm-c .gpm-rep .gpm-rh { display: flex; align-items: center; min-height: 26px; margin-bottom: -1px; padding: 3px 10px 3px 8px; border: 1px solid #bbbbbb; font-size: 12px; line-height: 16px; font-weight: 700; color: #000; }
+.win11 .gpm-c .gpm-rep .gpm-rh > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.win11 .gpm-c .gpm-rep .gpm-rx { flex: none; margin-left: 12px; font-size: 11px; font-weight: 400; color: #000; text-decoration: underline; cursor: pointer; }
+.win11 .gpm-c .gpm-rep .gpm-rb { padding: 5px 0 8px; }
+.win11 .gpm-c .gpm-rep .gpm-rs.gpm-hid > .gpm-rb { display: none; }
+.win11 .gpm-c .gpm-rep .gpm-c0 { background: #fef7d6; color: #3333cc; }
+.win11 .gpm-c .gpm-rep .gpm-c1 { background: #a0bacb; }
+.win11 .gpm-c .gpm-rep .gpm-c2 { background: #c0d2de; }
+.win11 .gpm-c .gpm-rep .gpm-c3 { background: #d9e3ea; }
+.win11 .gpm-c .gpm-rep .gpm-c4 { background: #e8e8e8; }
+.win11 .gpm-c .gpm-rep .gpm-c5 { background: #f3f3f3; }
+.win11 .gpm-c .gpm-rep .gpm-l1 { margin-left: 10px; }
+.win11 .gpm-c .gpm-rep .gpm-l2 { margin-left: 20px; }
+.win11 .gpm-c .gpm-rep .gpm-l3 { margin-left: 30px; }
+.win11 .gpm-c .gpm-rep .gpm-l4 { margin-left: 40px; }
+.win11 .gpm-c .gpm-rep .gpm-l5 { margin-left: 50px; }
+.win11 .gpm-c .gpm-rep table.gpm-l0 { width: 100%; }
+.win11 .gpm-c .gpm-rep table.gpm-l1 { width: calc(100% - 10px); }
+.win11 .gpm-c .gpm-rep table.gpm-l2 { width: calc(100% - 20px); }
+.win11 .gpm-c .gpm-rep table.gpm-l3 { width: calc(100% - 30px); }
+.win11 .gpm-c .gpm-rep table.gpm-l4 { width: calc(100% - 40px); }
+.win11 .gpm-c .gpm-rep table.gpm-l5 { width: calc(100% - 50px); }
+.win11 .gpm-c .gpm-rep table.gpm-rt { table-layout: fixed; border-collapse: collapse; margin-top: 4px; margin-bottom: 8px; background: #fff; border: 1px solid #cccccc; }
+.win11 .gpm-c .gpm-rep .gpm-rt th { padding: 3px 10px; text-align: left; font-weight: 400; line-height: 17px; border-bottom: 1px solid #cccccc; }
+.win11 .gpm-c .gpm-rep .gpm-rt td { padding: 3px 10px; vertical-align: top; overflow-wrap: anywhere; }
+.win11 .gpm-c .gpm-rep table.gpm-info { border: 0; background: transparent; }
+.win11 .gpm-c .gpm-rep .gpm-info td { padding: 2px 10px 2px 2px; line-height: 17px; }
+.win11 .gpm-c .gpm-rep table.gpm-frame { width: calc(100% - 15px); margin: 0 0 4px 15px; background: #d9e3ea; border: 1px solid #cccccc; }
+.win11 .gpm-c .gpm-rep .gpm-rp { margin: 4px 0 4px; }
+.win11 .gpm-c .gpm-rep .gpm-none { margin: 4px 0 2px 10px; }
+
+/* ---------- Group Policy Management Editor ---------- */
+.win11 .gpm-e .mmc-res { container-type: inline-size; }
+.win11 .gpm-e .gpm-ext { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.win11 .gpm-e .gpm-ehd { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; font-size: 15px; white-space: nowrap; overflow: hidden; border-bottom: 1px solid #e3e3e3; }
+.win11 .gpm-e .gpm-ehd span { overflow: hidden; text-overflow: ellipsis; }
+.win11 .gpm-e .gpm-ebody { flex: 1; min-height: 0; display: flex; }
+.win11 .gpm-e .gpm-edesc { flex: none; width: 32%; min-width: 150px; max-width: 300px; overflow: auto; padding: 10px 12px; border-right: 1px solid #e3e3e3; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.win11 .gpm-e .gpm-edesc p { margin: 0 0 12px; }
+.win11 .gpm-e .gpm-edesc .gpm-dnm { font-weight: 700; }
+.win11 .gpm-e .gpm-edesc .gpm-elink { display: inline-flex; align-items: center; gap: 5px; color: #0066cc; text-decoration: none; cursor: pointer; }
+.win11 .gpm-e .gpm-edesc .gpm-elink:hover span { text-decoration: underline; }
+.win11 .gpm-e .gpm-ebody > .mmc-lv { flex: 1; min-width: 0; }
+.win11 .gpm-e .gpm-btabs { flex: none; display: flex; padding: 0 4px 3px; background: #f0f0f0; border-top: 1px solid #d9d9d9; }
+.win11 .gpm-e .gpm-btab { height: 21px; padding: 0 9px; margin: -1px -1px 0 0; background: #f0f0f0; border: 1px solid #d9d9d9; border-top: 0; border-radius: 0; font-size: 12px; }
+.win11 .gpm-e .gpm-btab:hover:not(.on) { background: #d8eaf9; }
+.win11 .gpm-e .gpm-btab.on { position: relative; z-index: 1; height: 23px; background: #fff; border-top: 1px solid #fff; }
+@container (max-width: 440px) { .win11 .gpm-e .gpm-edesc { display: none; } }
+
+/* ---------- dialog boxes ---------- */
+.win11 .gpm-dlg .gpm-spin { display: inline-flex; flex: none; width: 92px; height: 23px; }
+.win11 .gpm-dlg .gpm-spin .xt { flex: 1; width: auto; min-width: 0; }
+.win11 .gpm-dlg .gpm-spb { flex: none; display: flex; flex-direction: column; width: 17px; background: #f0f0f0; border: 1px solid #7a7a7a; border-left: 0; }
+.win11 .gpm-dlg .gpm-spb button { flex: 1; min-height: 0; display: grid; place-items: center; background: #f0f0f0; border-radius: 0; }
+.win11 .gpm-dlg .gpm-spb button:hover:not(:disabled) { background: #e5f1fb; }
+.win11 .gpm-dlg .gpm-spb button:disabled svg { opacity: .35; }
+.win11 .gpm-dlg .gpm-spb svg { width: 7px; height: 4px; }
+.win11 .gpm-dlg .gpm-kv { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 4px 16px; margin: 6px 0 10px; }
+
+/* "<policy> Properties" (Security Settings) */
+.win11 .gpm-secdlg { height: 470px; }
+.win11 .gpm-secdlg .xd-b { display: flex; flex-direction: column; padding-bottom: 4px; }
+.win11 .gpm-secdlg .xpanel { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.win11 .gpm-secdlg .xpg:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.win11 .gpm-secdlg .xhead span { overflow-wrap: anywhere; }
+.win11 .gpm-secdlg .gpm-spv { margin-top: 10px; }
+.win11 .gpm-secdlg .gpm-spv .xrow { flex-wrap: wrap; }
+.win11 .gpm-secdlg .gpm-spv.off .xl { color: #838383; }
+.win11 .gpm-secdlg .gpm-exp { flex: 1; min-height: 120px; overflow: auto; padding: 4px 6px; background: #fff; border: 1px solid #c4c4c4; outline: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* the Administrative Templates policy dialog */
+.win11 .gpm-atdlg { height: 600px; container-type: inline-size; }
+.win11 .gpm-atdlg .xd-b { display: flex; flex-direction: column; padding: 8px 11px 4px; }
+.win11 .gpm-atdlg .gpm-at { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.win11 .gpm-atdlg .gpm-at-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.win11 .gpm-atdlg .gpm-at-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .gpm-atdlg .gpm-at-nav { flex: none; display: flex; gap: 6px; }
+.win11 .gpm-atdlg .xhr { margin: 6px 0 8px; }
+.win11 .gpm-atdlg .gpm-at-mid { flex: none; display: grid; grid-template-columns: 140px auto minmax(0, 1fr); gap: 6px 8px; align-items: start; margin-bottom: 10px; }
+.win11 .gpm-atdlg .gpm-at-rad { grid-row: span 2; }
+.win11 .gpm-atdlg .gpm-at-rad .xc { margin: 2px 0 9px; }
+.win11 .gpm-atdlg .gpm-at-l { padding-top: 3px; text-align: right; }
+.win11 .gpm-atdlg .gpm-at-low { flex: 1; min-height: 140px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "ol hl" "op hp"; gap: 3px 10px; }
+.win11 .gpm-atdlg .gpm-at-ol { grid-area: ol; }
+.win11 .gpm-atdlg .gpm-at-hl { grid-area: hl; }
+.win11 .gpm-atdlg .gpm-at-opts { grid-area: op; }
+.win11 .gpm-atdlg .gpm-at-help { grid-area: hp; outline: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.win11 .gpm-atdlg .gpm-at-opts, .win11 .gpm-atdlg .gpm-at-help { min-height: 0; overflow: auto; padding: 6px 8px; background: #fff; border: 1px solid #c4c4c4; }
+.win11 .gpm-atdlg .gpm-ao { margin-bottom: 8px; }
+.win11 .gpm-atdlg .gpm-ao > .xl { margin-bottom: 4px; }
+.win11 .gpm-atdlg .gpm-ao .xs { width: auto; max-width: 100%; }
+.win11 .gpm-atdlg .gpm-at-opts.off .xl { color: #838383; }
+@container (max-width: 560px) {
+  .win11 .gpm-atdlg .gpm-at-top { flex-wrap: wrap; }
+  .win11 .gpm-atdlg .gpm-at-nav .xb { min-width: 0; }
+  .win11 .gpm-atdlg .gpm-at-mid { grid-template-columns: auto minmax(0, 1fr); }
+  .win11 .gpm-atdlg .gpm-at-rad { grid-row: auto; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .win11 .gpm-atdlg .gpm-at-low { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(70px, 1fr) auto minmax(70px, 1fr); grid-template-areas: "ol" "op" "hl" "hp"; }
+}

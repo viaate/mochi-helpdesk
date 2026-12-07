@@ -1,0 +1,152 @@
+/* eventvwr.css: Event Viewer (eventvwr.msc). It reuses the MMC console look and the Win32 dialog boxes from aduc.css,
+   and only adds what Event Viewer has on top: the Actions pane, the preview pane, the overview page and its own dialogs. */
+
+/* ---------- console layout ---------- */
+.win11 .evv .mmc-tree { width: 230px; }
+.win11 .evv .evv-mid { min-width: 140px; }
+.win11 .evv .mmc-split[hidden], .win11 .evv .evv-act[hidden], .win11 .evv .evv-flt[hidden], .win11 .evv .evv-pv[hidden], .win11 .evv .evv-hsp[hidden] { display: none; }
+
+/* ---------- Actions pane ---------- */
+.win11 .evv .evv-act { flex: none; width: 220px; min-width: 110px; max-width: 45%; overflow: auto; background: #fff; border-left: 1px solid #e3e3e3; }
+.win11 .evv .evv-ah { position: sticky; top: 0; z-index: 1; height: 23px; padding: 3px 8px; background: #fff; border-bottom: 1px solid #e3e3e3; white-space: nowrap; }
+.win11 .evv .evv-as { border-bottom: 1px solid #e8edf3; }
+.win11 .evv .evv-ash { display: flex; align-items: center; gap: 6px; width: 100%; height: 22px; padding: 0 5px 0 8px; background: linear-gradient(#f6f9fc, #e4ebf4); border-bottom: 1px solid #d3deeb; border-radius: 0; font-weight: 600; text-align: left; }
+.win11 .evv .evv-ash > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .evv .evv-asb { padding: 2px 0 4px; }
+.win11 .evv .evv-ai { display: flex; align-items: center; gap: 6px; width: 100%; height: 21px; padding: 0 6px 0 12px; border: 1px solid transparent; border-radius: 0; text-align: left; white-space: nowrap; }
+.win11 .evv .evv-ai > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.win11 .evv .evv-ai:hover:not(:disabled) { background: #e5f3ff; border-color: #cce8ff; }
+.win11 .evv .evv-ai:hover:not(:disabled) > span { text-decoration: underline; }
+.win11 .evv .evv-ai:disabled { color: #8d8d8d; }
+.win11 .evv .evv-ai:disabled .ic svg { filter: grayscale(1); opacity: .45; }
+.win11 .evv .evv-aar { flex: none; width: 12px; height: 12px; color: #444; }
+.win11 .evv .evv-aar svg { width: 12px; height: 12px; }
+.win11 .evv .evv-secc { flex: none; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid #86a6cc; background: #fff; color: #2c5d99; }
+.win11 .evv .evv-secc svg { width: 10px; height: 10px; }
+.win11 .evv .evv-secc.shut svg { transform: rotate(180deg); }
+
+/* ---------- middle pane: header, list, preview ---------- */
+.win11 .evv .evv-hd { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: #fff; border-bottom: 1px solid #e3e3e3; white-space: nowrap; overflow: hidden; }
+.win11 .evv .evv-hd b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.win11 .evv .evv-hd span { margin-left: 22px; flex: none; }
+.win11 .evv .evv-flt { flex: none; display: flex; align-items: flex-start; gap: 6px; padding: 4px 8px; background: #fff; border-bottom: 1px solid #e3e3e3; }
+.win11 .evv .evv-flt span { min-width: 0; overflow-wrap: anywhere; }
+.win11 .evv .evv-lv, .win11 .evv .evv-flv { flex: 1 1 0; min-height: 44px; }
+.win11 .evv .evv-hsp { flex: none; height: 5px; cursor: row-resize; background: var(--x-face); border-top: 1px solid #e3e3e3; touch-action: none; }
+.win11 .evv .mmc-split { touch-action: none; }
+.win11 .evv .evv-pv { flex: none; display: flex; flex-direction: column; min-height: 0; height: 250px; background: #fff; border-top: 1px solid #e3e3e3; }
+.win11 .evv .evv-pvh { flex: none; display: flex; align-items: center; height: 24px; padding-left: 8px; background: #f3f3f3; border-bottom: 1px solid #e3e3e3; }
+.win11 .evv .evv-pvt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .evv .evv-pvx { flex: none; width: 26px; height: 23px; display: grid; place-items: center; border-radius: 0; }
+.win11 .evv .evv-pvx svg { width: 9px; height: 9px; }
+.win11 .evv .evv-pvx:hover { background: #c42b1c; color: #fff; }
+.win11 .evv .evv-tabs { flex: none; display: flex; align-items: flex-end; height: 27px; padding: 4px 8px 0; background: #fff; border-bottom: 1px solid #d9d9d9; }
+.win11 .evv .evv-tab { height: 21px; padding: 0 10px; margin: 0 -1px -1px 0; background: #f0f0f0; border: 1px solid #d9d9d9; border-radius: 0; font-size: 12px; }
+.win11 .evv .evv-tab:hover:not(.on) { background: #d8eaf9; border-color: #c0dcf3; }
+.win11 .evv .evv-tab.on { position: relative; height: 24px; background: #fff; border-bottom-color: #fff; }
+.win11 .evv .evv-pvb { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; background: #fff; }
+.win11 .evv .evv-pvempty { background: #fff; }
+
+/* General tab (preview pane and Event Properties) */
+.win11 .evv-gen { display: flex; flex-direction: column; min-height: 100%; }
+.win11 .evv-msg { flex: 1 1 90px; min-height: 58px; overflow: auto; padding: 3px 6px; background: #fff; border: 1px solid #828790; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 14; -moz-tab-size: 14;
+  user-select: text; -webkit-user-select: text; cursor: text; }
+.win11 .evv-msg:focus { border-color: #0078d7; }
+.win11 .evv-msg .evv-in { display: inline-block; width: calc(var(--n) * 5ch); }
+.win11 .evv-msg .evv-lab { display: inline-block; min-width: 19ch; padding-right: 1ch; vertical-align: top; }
+.win11 .evv-fg { flex: none; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1.15fr); gap: 4px 10px; margin-top: 10px; align-items: baseline; }
+.win11 .evv-fg > span { white-space: nowrap; }
+.win11 .evv-fg .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; cursor: text; }
+.win11 .evv-fg .s3 { grid-column: span 3; }
+.win11 .evv-link { color: #0066cc; text-decoration: underline; cursor: pointer; }
+.win11 .evv-link:focus-visible { outline: 1px dotted #000; }
+
+/* Details tab: Friendly View and XML View */
+.win11 .evv-det { display: flex; flex-direction: column; min-height: 100%; }
+.win11 .evv-dvr { flex: none; display: flex; gap: 20px; margin: 0 0 6px; }
+.win11 .evv .evv-rb { display: flex; align-items: center; gap: 5px; margin: 0; }
+.win11 .evv .evv-rb input { margin: 0; accent-color: #0067c0; }
+.win11 .evv-dbox { flex: 1 1 110px; min-height: 70px; overflow: auto; padding: 4px 6px; background: #fff; border: 1px solid #828790; outline: none; user-select: text; -webkit-user-select: text; }
+.win11 .evv-dbox:focus { border-color: #0078d7; }
+.win11 .evv-fvh { display: flex; align-items: center; gap: 5px; margin: 3px 0; }
+.win11 .evv-fvh b { font-weight: 600; }
+.win11 .evv-tg { display: inline-grid; place-items: center; width: 11px; height: 11px; border: 1px solid #8d8d8d; background: #fff; font: 700 11px/1 'Courier New', monospace; color: #333; cursor: pointer; user-select: none; }
+.win11 .evv-fvt { border-collapse: collapse; margin: 0 0 6px 18px; }
+.win11 .evv-fvt td { padding: 1px 14px 1px 0; vertical-align: top; white-space: pre-wrap; }
+.win11 .evv-fvt td:first-child { white-space: nowrap; }
+.win11 .evv-fvt td + td { font-weight: 600; }
+.win11 .evv-fvt .i2 { padding-left: 16px; }
+.win11 .evv-fvt .g { font-weight: 400; }
+.win11 .evv-xml { font: 12px/18px 'Segoe UI', system-ui, sans-serif; color: #000; }
+.win11 .evv-xml .xn { white-space: nowrap; }
+.win11 .evv-xml .xk { margin-left: 1.3em; }
+.win11 .evv-xml .xm { display: inline-block; width: 1em; color: #f00; font: 700 12px 'Courier New', monospace; }
+.win11 .evv-xml .xb { color: #00f; }
+.win11 .evv-xml .xe, .win11 .evv-xml .xa { color: #900; }
+.win11 .evv-xml .xv, .win11 .evv-xml .xt { font-weight: 700; color: #000; }
+
+/* ---------- Overview and Summary ---------- */
+.win11 .evv .evv-ovw { flex: 1; min-height: 0; display: flex; }
+.win11 .evv .evv-ov { flex: 1; min-width: 0; overflow: auto; background: #fff; outline: none; padding-bottom: 10px; }
+.win11 .evv .evv-ovh { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 10px; background: #fff; border-bottom: 1px solid #e3e3e3; white-space: nowrap; }
+.win11 .evv .evv-ovt { font-weight: 600; font-size: 13px; }
+.win11 .evv .evv-ovr { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #333; }
+.win11 .evv .evv-sec { margin: 8px 8px 0; border: 1px solid #d3deeb; }
+.win11 .evv .evv-sech { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 24px; padding: 0 6px 0 8px; background: linear-gradient(#f6f9fc, #e4ebf4); border-radius: 0; font-weight: 600; text-align: left; }
+.win11 .evv .evv-secb { padding: 8px; background: #fff; }
+.win11 .evv .evv-ovp { display: flex; align-items: flex-start; gap: 10px; }
+.win11 .evv .evv-ovp p { margin: 0; max-width: 760px; }
+.win11 .evv .evv-tw { max-height: 260px; overflow: auto; border: 1px solid #e5e5e5; }
+.win11 .evv .evv-tbl { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 600px; }
+.win11 .evv .evv-tbl th { position: sticky; top: 0; z-index: 1; height: 22px; padding: 0 6px; background: #fff; color: #4c607a; font-weight: 400; text-align: left; border-right: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 .evv .evv-tbl th.fill { border-right: 0; }
+.win11 .evv .evv-tbl td { height: 20px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 .evv .evv-tbl tbody tr:hover td { background: var(--x-hot); }
+.win11 .evv .evv-tbl tbody tr.sel td { background: var(--x-sel); }
+.win11 .evv .evv-tbl tr.grp td { background: #f7f9fc; }
+.win11 .evv .evv-tbl tr.grp:hover td { background: var(--x-hot); }
+.win11 .evv .evv-pm { display: inline-block; width: 12px; font: 700 12px 'Courier New', monospace; color: #333; }
+.win11 .evv .evv-tw .empty { margin: 10px 8px; text-align: center; color: #6d6d6d; }
+
+/* ---------- Event Properties ---------- */
+.win11 .evv-pd .evv-pdw { display: flex; gap: 8px; min-height: 0; }
+.win11 .evv-pd .evv-pdl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.win11 .evv-pd .evv-pdp { height: 372px; overflow: auto; }
+.win11 .evv-pd .evv-pdp .xpg:not([hidden]) { height: 100%; }
+.win11 .evv-pd .evv-msg { flex: 1 1 170px; }
+.win11 .evv-pd .evv-dbox { flex: 1 1 300px; }
+.win11 .evv-pd .evv-pda { flex: none; display: flex; flex-direction: column; gap: 6px; padding-top: 22px; }
+.win11 .evv-pd .xb.evv-arr { min-width: 0; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; }
+.win11 .evv-pd .xb.evv-arr svg { width: 12px; height: 12px; }
+.win11 .evv-pd .xb.evv-arr:disabled svg { opacity: .4; }
+
+/* ---------- Filter Current Log ---------- */
+.win11 .evv-fd .xpanel { min-height: 392px; }
+.win11 .evv-fd .evv-fgr { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: start; }
+.win11 .evv-fd .evv-fgr > .xl { padding-top: 3px; }
+.win11 .evv-fd .evv-fgr2 { margin-top: 12px; }
+.win11 .evv-fd .evv-lvls { display: grid; grid-template-columns: repeat(3, max-content); gap: 0 22px; }
+.win11 .evv-fd .evv-lvls .xc { margin: 3px 0; }
+.win11 .evv-fd .evv-bylog { display: grid; grid-template-columns: 96px max-content minmax(0, 1fr); gap: 6px 8px; align-items: center; margin: 14px 0 10px; }
+.win11 .evv-fd .evv-bylog .xc { margin: 0; }
+.win11 .evv-fd .evv-idhint { margin: 8px 0 6px; }
+.win11 .evv-fd .evv-clr, .win11 .evv-lp .evv-clr { display: flex; justify-content: flex-end; margin-top: 12px; }
+.win11 .evv-fd .evv-qx { height: 300px; font: 12px/16px Consolas, 'Courier New', monospace; white-space: pre; overflow: auto; }
+.win11 .evv-fd .evv-ckd { display: flex; align-items: center; padding: 0 0 0 4px; background: #fff; cursor: default; outline: none; }
+.win11 .evv-fd .evv-ckd.dis { background: var(--x-face); border-color: #c4c4c4; color: #6d6d6d; }
+.win11 .evv-fd .evv-ckd:focus { border-color: #0078d7; }
+.win11 .evv-fd .evv-ckv { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .evv-fd .evv-cka { flex: none; width: 18px; height: 21px; display: grid; place-items: center; }
+.win11 .evv-fd .evv-cka svg { width: 10px; height: 10px; }
+.win11 .evv-fd .evv-ckp { position: absolute; z-index: 5; max-height: 172px; overflow: auto; padding: 2px 5px; background: #fff; border: 1px solid #828790; box-shadow: 0 4px 10px rgba(0, 0, 0, .16); }
+.win11 .evv-fd .evv-ckp .xc { margin: 3px 0; white-space: nowrap; }
+.win11 .evv-fd .evv-cke { margin: 3px; color: #6d6d6d; }
+
+/* ---------- Find, Log Properties ---------- */
+.win11 .evv-find .evv-findw { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0 2px; }
+.win11 .evv-find .evv-findl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.win11 .evv-find .evv-findl .xl { flex: none; }
+.win11 .evv-find .evv-findb { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.win11 .evv-lp .evv-lpg { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 2px 8px; align-items: center; margin-bottom: 10px; }
+.win11 .evv-lp .xt.evv-ro { border-color: transparent; background: transparent; padding-left: 0; }
+.win11 .evv-lp .xrow .xl { flex: none; }

@@ -973,7 +973,7 @@
               [C('n_must') && 'The user must change the password at next logon.', C('n_cant') && 'The user cannot change the password.', C('n_never') && 'The password never expires.', C('n_dis') && 'The account is disabled.', from && `Group memberships and settings are copied from ${from.name}.`].filter(Boolean).join('\n');
             page = 2; dd.show(); return false;
           }
-          const prob = A.passwordProblem(V('n_p1'), sam);
+          const prob = A.passwordProblem(V('n_p1'), sam, w());
           if (prob) { errorBox(`Windows cannot set the password for ${full} because:\nThe password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.`, prob, dd); page = 1; dd.show(); return false; }
           const W = w(); let u = null;
           const ok = attempt(() => {

@@ -1,0 +1,504 @@
+/* portal.css: Mochi Security Center (Microsoft Defender XDR portal + Exchange admin center pages) in an Edge window.
+   Fluent 2 web, light theme: Segoe UI, #0f6cbd brand, 4px/8px radii, Fluent shadows. Every selector is under .win11 .msc */
+
+.win11 .msc {
+  --msc-font: 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif;
+  --msc-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  --msc-fg1: #242424; --msc-fg2: #424242; --msc-fg3: #616161; --msc-fg4: #707070; --msc-dis: #bdbdbd;
+  --msc-bg1: #fff; --msc-bg2: #fafafa; --msc-bg3: #f5f5f5; --msc-bg4: #f0f0f0; --msc-bg5: #ebebeb;
+  --msc-st1: #d1d1d1; --msc-st2: #e0e0e0; --msc-st3: #f0f0f0;
+  --msc-brand: #0f6cbd; --msc-brand-h: #115ea3; --msc-brand-p: #0f548c; --msc-brand-bg: #ebf3fc; --msc-link: #115ea3;
+  --msc-red: #c50f1f; --msc-red2: #d13438; --msc-orange: #da3b01; --msc-orange2: #f7630c; --msc-yellow: #eaa300; --msc-green: #107c10; --msc-green2: #0e700e;
+  --msc-sh4: 0 0 2px rgba(0, 0, 0, .12), 0 2px 4px rgba(0, 0, 0, .14);
+  --msc-sh16: 0 0 2px rgba(0, 0, 0, .12), 0 8px 16px rgba(0, 0, 0, .14);
+  --msc-sh64: 0 0 8px rgba(0, 0, 0, .12), 0 32px 64px rgba(0, 0, 0, .14);
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; overflow: clip; outline: none;
+  background: #f7f7f7; font: 400 14px/20px var(--msc-font); color: var(--msc-fg1);
+  container: msc / inline-size;
+}
+.win11 .msc :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+.win11 .msc :where(button:disabled) { cursor: default; }
+.win11 .msc :where(svg) { display: block; flex: none; }
+.win11 .msc :where(:focus-visible) { outline: 2px solid #000; outline-offset: -2px; }
+.win11 .msc :where(input, select, textarea) { font: inherit; color: var(--msc-fg1); }
+
+/* ---------------- Microsoft Edge toolbar ---------------- */
+.win11 .msc-edge { flex: none; display: flex; align-items: center; gap: 2px; height: 42px; padding: 0 8px; background: #f7f7f7; border-bottom: 1px solid #e5e5e5; }
+.win11 .msc-edge > button { flex: none; width: 34px; height: 32px; display: grid; place-items: center; color: #1a1a1a; border-radius: 4px; }
+.win11 .msc-edge > button svg { width: 16px; height: 16px; }
+.win11 .msc-edge > button:hover:not(:disabled) { background: rgba(0, 0, 0, .06); }
+.win11 .msc-edge > button:active:not(:disabled) { background: rgba(0, 0, 0, .1); }
+.win11 .msc-edge > button:disabled { color: #b5b5b5; }
+.win11 .msc-addr { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 6px; padding: 0 10px 0 12px; background: #fff; border: 1px solid #e3e3e3; border-radius: 15px; font-size: 13px; color: #5f5f5f; white-space: nowrap; overflow: hidden; user-select: text; }
+.win11 .msc-addr:hover { border-color: #cfcfcf; }
+.win11 .msc-addr svg { width: 14px; height: 14px; color: #5f5f5f; }
+.win11 .msc-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.win11 .msc-url b { font-weight: 400; color: #1a1a1a; }
+.win11 .msc-uh { color: #8a8a8a; }
+.win11 .msc-star svg { width: 15px; height: 15px; }
+
+/* ---------------- web page viewport ---------------- */
+.win11 .msc-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--msc-bg1); overflow: hidden; overflow: clip; user-select: text; }
+
+/* suite header (dark) */
+.win11 .msc-top { flex: none; display: flex; align-items: center; gap: 2px; height: 48px; padding-right: 8px; background: #1b1b1b; color: #fff; user-select: none; }
+.win11 .msc-waf { flex: none; width: 48px; height: 48px; display: grid; place-items: center; color: #fff; }
+.win11 .msc-waf svg { width: 18px; height: 18px; }
+.win11 .msc-waf:hover, .win11 .msc-ti:hover, .win11 .msc-me:hover { background: rgba(255, 255, 255, .12); }
+.win11 .msc-brand { flex: none; padding: 0 12px 0 4px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.win11 .msc-gs { flex: 0 1 468px; min-width: 120px; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 auto; padding: 0 10px; background: #fff; border-radius: 4px; color: var(--msc-fg3); }
+.win11 .msc-gs svg { width: 16px; height: 16px; }
+.win11 .msc-gs input { flex: 1; min-width: 0; height: 30px; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.win11 .msc-gs input::placeholder { color: var(--msc-fg4); }
+.win11 .msc-tsp { flex: 0 0 8px; }
+.win11 .msc-ti { flex: none; width: 40px; height: 48px; display: grid; place-items: center; color: #fff; }
+.win11 .msc-ti svg { width: 20px; height: 20px; }
+.win11 .msc-me { flex: none; width: 32px; height: 32px; margin-left: 6px; border-radius: 50% !important; background: #c7e0f4 !important; color: #0f548c !important; font-size: 12px !important; font-weight: 600 !important; text-align: center !important; }
+
+.win11 .msc-body { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; overflow: clip; }
+
+/* left navigation */
+.win11 .msc-nav { position: relative; flex: none; width: 240px; overflow-y: auto; overflow-x: hidden; padding: 4px 4px 16px; background: var(--msc-bg2); border-right: 1px solid var(--msc-st2); user-select: none; }
+.win11 .msc-ni { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 4px; font-size: 14px; line-height: 20px; color: var(--msc-fg1); text-align: left; }
+.win11 .msc-ni svg { width: 20px; height: 20px; color: var(--msc-fg2); }
+.win11 .msc-ni:hover { background: var(--msc-bg5); }
+.win11 .msc-ni:active { background: #e0e0e0; }
+.win11 .msc-ni.on { background: var(--msc-bg5); font-weight: 600; }
+.win11 .msc-ni.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--msc-brand); }
+.win11 .msc-ni.on svg, .win11 .msc-ni.act > svg { color: var(--msc-brand); }
+.win11 .msc-nl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .msc-chev { flex: none; margin-left: auto; }
+.win11 .msc-chev svg { width: 14px; height: 14px; color: var(--msc-fg3); }
+.win11 .msc-ext svg { width: 13px; height: 13px; }
+.win11 .msc-nk { padding-left: 40px; min-height: 32px; }
+.win11 .msc-ham { width: 40px; margin-bottom: 4px; }
+.win11 .msc-ngw { margin-top: 6px; }
+.win11 .msc-ng { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 10px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--msc-fg2); }
+.win11 .msc-ng:hover { background: var(--msc-bg5); }
+.win11 .msc-ngi.closed { display: none; }
+/* collapsed navigation (icons only) */
+.win11 .msc-navc .msc-nav { width: 49px; }
+.win11 .msc-navc .msc-nl, .win11 .msc-navc .msc-chev, .win11 .msc-navc .msc-ng, .win11 .msc-navc .msc-nk { display: none; }
+.win11 .msc-navc .msc-ngi.closed { display: block; }
+.win11 .msc-navc .msc-ngw { margin-top: 0; }
+
+.win11 .msc-main { position: relative; flex: 1; min-width: 0; overflow: auto; background: var(--msc-bg1); }
+
+/* ---------------- page furniture ---------------- */
+.win11 .msc-pg { min-width: 0; padding: 16px 24px 40px; }
+.win11 .msc-ph { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.win11 .msc-pg h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; overflow-wrap: anywhere; }
+.win11 .msc-tenant { font-size: 14px; color: var(--msc-fg3); }
+.win11 .msc-desc { max-width: 900px; margin: 0 0 12px; color: var(--msc-fg2); }
+.win11 .msc-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; font-size: 13px; color: var(--msc-fg3); }
+.win11 .msc-crumb svg { width: 12px; height: 12px; color: var(--msc-fg3); }
+.win11 .msc-crumb .msc-lnkb { font-size: 13px; }
+.win11 .msc-crumb span[aria-current] { color: var(--msc-fg1); max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .msc-mut { color: var(--msc-fg3); }
+.win11 .msc-small { font-size: 12px; line-height: 16px; }
+.win11 .msc-mono { font-family: var(--msc-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.win11 .msc-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .msc-vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.win11 .msc-h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 600; }
+.win11 .msc-lnk { color: var(--msc-link); cursor: pointer; }
+.win11 .msc-tr:hover .msc-lnk, .win11 .msc-lnk:hover { text-decoration: underline; }
+.win11 .msc-lnkb { color: var(--msc-link) !important; font-size: 14px; }
+.win11 .msc-lnkb:hover { text-decoration: underline; color: var(--msc-brand-p) !important; }
+
+/* buttons */
+.win11 .msc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 64px; height: 32px; padding: 0 12px !important; border: 1px solid var(--msc-st1) !important; border-radius: 4px; background: #fff !important; font-weight: 600 !important; white-space: nowrap; }
+.win11 .msc-btn svg { width: 18px; height: 18px; }
+.win11 .msc-btn:hover:not(:disabled) { background: var(--msc-bg3) !important; border-color: #c7c7c7 !important; }
+.win11 .msc-btn:active:not(:disabled) { background: #e0e0e0 !important; }
+.win11 .msc-btn.msc-pri { background: var(--msc-brand) !important; border-color: transparent !important; color: #fff !important; }
+.win11 .msc-btn.msc-pri:hover:not(:disabled) { background: var(--msc-brand-h) !important; }
+.win11 .msc-btn.msc-pri:active:not(:disabled) { background: var(--msc-brand-p) !important; }
+.win11 .msc-btn.msc-danger { background: var(--msc-red2) !important; }
+.win11 .msc-btn.msc-danger:hover:not(:disabled) { background: #b10e1c !important; }
+.win11 .msc-btn:disabled { background: var(--msc-bg4) !important; border-color: var(--msc-st2) !important; color: var(--msc-dis) !important; }
+.win11 .msc-btn-s { height: 28px; min-width: 0; padding: 0 8px !important; font-weight: 400 !important; font-size: 13px; }
+.win11 .msc-btn-s svg { width: 16px; height: 16px; }
+.win11 .msc-ib { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 4px; color: var(--msc-fg2); }
+.win11 .msc-ib svg { width: 20px; height: 20px; }
+.win11 .msc-ib:hover { background: var(--msc-bg3); color: var(--msc-fg1); }
+.win11 .msc-ib-s { width: 24px; height: 24px; }
+.win11 .msc-ib-s svg { width: 16px; height: 16px; }
+
+/* command bar */
+.win11 .msc-cmd { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-height: 44px; padding: 4px 0; }
+.win11 .msc-cbtn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 4px; color: var(--msc-fg1); white-space: nowrap; }
+.win11 .msc-cbtn svg { width: 20px; height: 20px; color: var(--msc-brand); }
+.win11 .msc-cbtn:hover:not(:disabled) { background: var(--msc-bg3); }
+.win11 .msc-cbtn:active:not(:disabled) { background: var(--msc-bg5); }
+.win11 .msc-cbtn[aria-expanded="true"] { background: var(--msc-bg5); }
+.win11 .msc-cbtn:disabled { color: var(--msc-dis); }
+.win11 .msc-cbtn:disabled svg { color: var(--msc-dis); }
+.win11 .msc-cchev svg { width: 14px; height: 14px; color: var(--msc-fg3) !important; }
+.win11 .msc-sp { flex: 1 1 0; min-width: 8px; }
+.win11 .msc-cnt { padding: 0 8px; font-size: 13px; color: var(--msc-fg3); white-space: nowrap; }
+.win11 .msc-sbox { display: flex; align-items: center; gap: 6px; width: 220px; max-width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--msc-st1); border-bottom-color: var(--msc-fg3); border-radius: 4px; background: #fff; color: var(--msc-fg3); }
+.win11 .msc-sbox:focus-within { border-bottom-color: var(--msc-brand); box-shadow: inset 0 -1px 0 var(--msc-brand); }
+.win11 .msc-sbox svg { width: 16px; height: 16px; }
+.win11 .msc-sbox input { flex: 1; min-width: 0; height: 28px; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.win11 .msc-acts { gap: 2px; padding: 4px 0 8px; border-bottom: 1px solid var(--msc-st2); margin-bottom: 8px; }
+
+/* filter chips */
+.win11 .msc-filt { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 2px 0 10px; }
+.win11 .msc-fl { font-size: 13px; font-weight: 600; color: var(--msc-fg2); }
+.win11 .msc-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 12px; border: 1px solid var(--msc-st2) !important; border-radius: 14px; background: var(--msc-bg3) !important; font-size: 13px; white-space: nowrap; }
+.win11 .msc-chip b { font-weight: 600; }
+.win11 .msc-chip svg { width: 12px; height: 12px; color: var(--msc-fg3); }
+.win11 .msc-chip:hover { background: var(--msc-bg5) !important; }
+.win11 .msc-chip.on { background: var(--msc-brand-bg) !important; border-color: #b4d6fa !important; }
+
+/* tabs (Fluent TabList) */
+.win11 .msc-tabs { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 4px 0 4px; border-bottom: 1px solid var(--msc-st2); }
+.win11 .msc-tab { position: relative; height: 40px; padding: 0 10px; color: var(--msc-fg2); white-space: nowrap; border-radius: 4px 4px 0 0; }
+.win11 .msc-tab:hover { color: var(--msc-fg1); background: var(--msc-bg3); }
+.win11 .msc-tab:hover::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; border-radius: 2px; background: var(--msc-st1); }
+.win11 .msc-tab.on { color: var(--msc-fg1); font-weight: 600; }
+.win11 .msc-tab.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; border-radius: 2px; background: var(--msc-brand); }
+.win11 .msc-tabp { padding-top: 12px; }
+
+/* tables (Fluent DataGrid / DetailsList) */
+.win11 .msc-tw { max-width: 100%; overflow-x: auto; }
+.win11 .msc-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.win11 .msc-tbl th { height: 42px; padding: 0 12px; border-bottom: 1px solid var(--msc-st2); text-align: left; font-weight: 600; color: var(--msc-fg1); white-space: nowrap; }
+.win11 .msc-th { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: 0 -6px; padding: 0 6px; border-radius: 4px; font-weight: 600 !important; }
+.win11 .msc-th:hover { background: var(--msc-bg3); }
+.win11 .msc-th svg { width: 14px; height: 14px; color: var(--msc-fg2); }
+.win11 .msc-tbl td { height: 44px; max-width: 340px; padding: 4px 12px; border-bottom: 1px solid var(--msc-st3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.win11 .msc-tr { cursor: pointer; outline: none; }
+.win11 .msc-tr:hover { background: var(--msc-bg3); }
+.win11 .msc-tr.sel { background: var(--msc-bg5); }
+.win11 .msc-tr:focus-visible { outline: 2px solid #000; outline-offset: -2px; }
+.win11 .msc-ckc { width: 44px; padding: 0 0 0 12px !important; cursor: pointer; }
+.win11 .msc-cb { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--msc-fg3); border-radius: 2px; background: #fff; color: #fff; vertical-align: middle; }
+.win11 .msc-cb svg { width: 12px; height: 12px; opacity: 0; }
+.win11 .msc-cb.on { background: var(--msc-brand); border-color: var(--msc-brand); }
+.win11 .msc-cb.on svg { opacity: 1; }
+.win11 .msc-cb.mix { border-color: var(--msc-brand); }
+.win11 .msc-cb.mix::after { content: ''; width: 8px; height: 8px; border-radius: 1px; background: var(--msc-brand); }
+.win11 .msc-cb.mix svg { display: none; }
+.win11 .msc-tr:hover .msc-cb:not(.on) { border-color: var(--msc-fg1); }
+.win11 .msc-empty { height: 96px !important; text-align: center; color: var(--msc-fg3); white-space: normal !important; }
+.win11 .msc-tbl-w td { white-space: normal; max-width: none; height: auto; padding: 10px 12px; vertical-align: top; overflow-wrap: break-word; text-overflow: clip; }
+.win11 .msc-tbl-w td.msc-nw { white-space: nowrap; }
+.win11 .msc-tbl-w td.msc-w1 { min-width: 120px; }
+.win11 .msc-tbl-w td.msc-w2 { min-width: 230px; }
+.win11 .msc-tbl-w th { height: 36px; }
+.win11 .msc-dn { display: inline-flex; align-items: center; gap: 8px; }
+.win11 .msc-dn > svg { width: 18px; height: 18px; color: var(--msc-fg2); }
+.win11 .msc-asset { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+.win11 .msc-asset svg { width: 16px; height: 16px; color: var(--msc-fg2); }
+.win11 .msc-loc-del { display: inline-flex; align-items: center; gap: 4px; }
+.win11 .msc-loc-del svg { width: 16px; height: 16px; color: var(--msc-fg3); }
+.win11 .msc-yes { color: var(--msc-red); font-weight: 600; }
+.win11 .msc-ok { color: var(--msc-green2); font-weight: 600; }
+.win11 .msc-bad { color: var(--msc-red); font-weight: 600; }
+.win11 .msc-val { font-weight: 600; }
+.win11 .msc-act-b { display: inline-flex; align-items: center; gap: 4px; }
+.win11 .msc-act-b svg { width: 16px; height: 16px; color: var(--msc-red2); }
+.win11 .msc-rname { font-family: var(--msc-mono); font-size: 14px; padding: 0 4px; background: var(--msc-bg4); border-radius: 3px; }
+
+/* severity / risk bars, tags, pills */
+.win11 .msc-sevw { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.win11 .msc-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.win11 .msc-bars i { width: 3px; border-radius: 1px; background: #d6d6d6; }
+.win11 .msc-bars i:nth-child(1) { height: 5px; } .win11 .msc-bars i:nth-child(2) { height: 8px; } .win11 .msc-bars i:nth-child(3) { height: 12px; }
+.win11 .msc-bars-high i.on { background: var(--msc-red2); }
+.win11 .msc-bars-medium i.on { background: var(--msc-orange2); }
+.win11 .msc-bars-low i.on { background: var(--msc-yellow); }
+.win11 .msc-bars-informational i.on { background: #8a8886; }
+.win11 .msc-bars-exp-high i.on { background: var(--msc-red2); }
+.win11 .msc-bars-exp-medium i.on { background: var(--msc-orange2); }
+.win11 .msc-bars-exp-low i.on { background: var(--msc-green); }
+.win11 .msc-tag { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border-radius: 4px; background: var(--msc-bg4); border: 1px solid var(--msc-st2); font-size: 12px; line-height: 18px; color: var(--msc-fg2); white-space: nowrap; }
+.win11 .msc-tag-w { background: #fff4ce; border-color: #f2d675; color: #6d4f00; }
+.win11 .msc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.win11 .msc-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--msc-bg4); font-size: 12px; color: var(--msc-fg2); white-space: nowrap; }
+.win11 .msc-pill-high { background: #fdf3f4; color: #b10e1c; font-weight: 600; }
+.win11 .msc-pill-medium { background: #fff9f5; color: #bc4b09; font-weight: 600; }
+.win11 .msc-pill-low { background: #fefbf4; color: #835b00; font-weight: 600; }
+.win11 .msc-pill-iso { background: #fff4ce; color: #6d4f00; font-weight: 600; }
+.win11 .msc-res { font-weight: 600; }
+.win11 .msc-res-phish { color: var(--msc-red); }
+.win11 .msc-res-clean { color: var(--msc-green2); }
+.win11 .msc-res-spam { color: #bc4b09; }
+
+/* entity page header (alert / device) */
+.win11 .msc-eh { display: flex; align-items: flex-start; gap: 12px; margin: 4px 0 4px; }
+.win11 .msc-ehi { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--msc-brand-bg); color: var(--msc-brand); }
+.win11 .msc-ehi svg { width: 26px; height: 26px; }
+.win11 .msc-ehi-high { background: #fdf3f4; color: var(--msc-red2); }
+.win11 .msc-ehi-medium { background: #fff9f5; color: var(--msc-orange2); }
+.win11 .msc-ehi-low { background: #fefbf4; color: var(--msc-yellow); }
+.win11 .msc-ehx { min-width: 0; flex: 1; }
+.win11 .msc-iso { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid #f2d675; border-radius: 4px; background: #fff4ce; color: #3d2c00; }
+.win11 .msc-iso > svg { width: 20px; height: 20px; color: #835b00; }
+.win11 .msc-iso > div { flex: 1 1 240px; min-width: 0; }
+
+/* cards + layouts */
+.win11 .msc-card { min-width: 0; padding: 16px 20px; border-radius: 8px; background: #fff; box-shadow: var(--msc-sh4); }
+.win11 .msc-ct { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; line-height: 22px; font-weight: 600; }
+.win11 .msc-ct svg { width: 20px; height: 20px; color: var(--msc-brand); }
+.win11 .msc-cfoot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--msc-st3); }
+.win11 .msc-g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; padding: 4px 2px 8px; }
+.win11 .msc-g2-r { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); margin-top: 8px; }
+.win11 .msc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.win11 .msc-home { background: var(--msc-bg3); min-height: 100%; }
+.win11 .msc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+.win11 .msc-big { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.win11 .msc-big b { font-size: 40px; line-height: 44px; font-weight: 600; }
+.win11 .msc-big span { color: var(--msc-fg2); }
+.win11 .msc-big small { color: var(--msc-fg3); font-size: 12px; }
+.win11 .msc-sbar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.win11 .msc-sbar i { min-width: 4px; }
+.win11 .msc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; font-size: 12px; color: var(--msc-fg2); }
+.win11 .msc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.win11 .msc-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.win11 .msc-bg-high { background: var(--msc-red2); } .win11 .msc-bg-medium { background: var(--msc-orange2); } .win11 .msc-bg-low { background: var(--msc-yellow); } .win11 .msc-bg-informational { background: #8a8886; }
+.win11 .msc-clist { list-style: none; margin: 0; padding: 0; }
+.win11 .msc-clist li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--msc-st3); min-width: 0; }
+.win11 .msc-clist li > span { font-size: 12px; color: var(--msc-fg3); }
+.win11 .msc-clist .msc-lnkb { text-align: left; }
+.win11 .msc-score { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.win11 .msc-score b { font-size: 40px; line-height: 44px; font-weight: 600; color: var(--msc-brand); }
+.win11 .msc-score span { font-size: 13px; color: var(--msc-fg2); }
+.win11 .msc-pbar { height: 8px; margin-bottom: 12px; border-radius: 4px; background: var(--msc-bg5); overflow: hidden; }
+.win11 .msc-pbar i { display: block; height: 100%; background: var(--msc-brand); border-radius: 4px; }
+.win11 .msc-qa { list-style: none; margin: 0; padding: 0; }
+.win11 .msc-qa button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 4px; color: var(--msc-fg1); }
+.win11 .msc-qa button:hover { background: var(--msc-bg3); }
+.win11 .msc-qa button > svg:first-child { width: 20px; height: 20px; color: var(--msc-brand); }
+.win11 .msc-qa button > svg:last-child { width: 14px; height: 14px; margin-left: auto; color: var(--msc-fg3); }
+.win11 .msc-qa span { flex: 1; min-width: 0; }
+.win11 .msc-asrow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--msc-st3); }
+.win11 .msc-asrow:first-of-type { border-top: 0; }
+.win11 .msc-asrow > svg { width: 20px; height: 20px; margin-top: 2px; color: var(--msc-fg2); }
+.win11 .msc-asrow > div { display: flex; flex-direction: column; min-width: 0; }
+.win11 .msc-asrow .msc-lnkb { text-align: left; font-weight: 600; }
+
+/* key/value lists */
+.win11 .msc-kv { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 18px; }
+.win11 .msc-kv dt { color: var(--msc-fg3); }
+.win11 .msc-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* timelines (alert story, device timeline) */
+.win11 .msc-tl { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.win11 .msc-tl li { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 0 14px 22px; }
+.win11 .msc-tl li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 2px solid var(--msc-brand); }
+.win11 .msc-tl li::after { content: ''; position: absolute; left: 9px; top: 18px; bottom: 0; width: 2px; background: var(--msc-st2); }
+.win11 .msc-tl li:last-child::after { display: none; }
+.win11 .msc-tl li.msc-tl-alert::before { border-color: var(--msc-red2); background: var(--msc-red2); }
+.win11 .msc-tl li.msc-tl-act::before { border-color: #835b00; background: #fff4ce; }
+.win11 .msc-tlt { font-size: 12px; line-height: 16px; color: var(--msc-fg3); }
+.win11 .msc-tlx { overflow-wrap: anywhere; }
+
+/* message bars (Fluent MessageBar) */
+.win11 .msc-mb { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border: 1px solid; border-radius: 4px; font-size: 14px; }
+.win11 .msc-mb > svg { width: 20px; height: 20px; margin-top: 0; }
+.win11 .msc-mbt { flex: 1; min-width: 0; padding-top: 0; overflow-wrap: anywhere; }
+.win11 .msc-mb-success { background: #f1faf1; border-color: #9fd89f; }
+.win11 .msc-mb-success > svg { color: var(--msc-green); }
+.win11 .msc-mb-warning { background: #fff9f5; border-color: #fdcfb4; }
+.win11 .msc-mb-warning > svg { color: #bc4b09; }
+.win11 .msc-mb-error { background: #fdf3f4; border-color: #eeacb2; }
+.win11 .msc-mb-error > svg { color: var(--msc-red); }
+.win11 .msc-mb-info { background: var(--msc-bg2); border-color: var(--msc-st2); }
+.win11 .msc-mb-info > svg { color: var(--msc-fg3); }
+
+/* Explorer / message trace filter bar */
+.win11 .msc-exf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 8px 0 4px; padding: 12px 16px 14px; border: 1px solid var(--msc-st2); border-radius: 8px; background: var(--msc-bg2); }
+.win11 .msc-exd { display: contents; }
+.win11 .msc-fld { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; min-width: 0; max-width: 260px; }
+.win11 .msc-exd .msc-fld { flex: 0 1 150px; }
+.win11 .msc-fld > span { font-size: 13px; font-weight: 600; color: var(--msc-fg2); }
+.win11 .msc-fld input, .win11 .msc-fld select, .win11 .msc-field input, .win11 .msc-field select, .win11 .msc-field textarea {
+  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--msc-st1); border-bottom-color: var(--msc-fg3); border-radius: 4px; background: #fff; outline: none; font-size: 14px; }
+.win11 .msc-fld input:focus, .win11 .msc-fld select:focus, .win11 .msc-field input:focus, .win11 .msc-field select:focus, .win11 .msc-field textarea:focus { border-bottom-color: var(--msc-brand); box-shadow: inset 0 -1px 0 var(--msc-brand); }
+.win11 .msc-fld input::placeholder, .win11 .msc-field textarea::placeholder, .win11 .msc-field input::placeholder { color: var(--msc-fg4); }
+.win11 .msc-exb { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------------- flyout panels + dialogs ---------------- */
+.win11 .msc-flyhost { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; z-index: 30; pointer-events: none; overflow: hidden; overflow: clip; container: mscfh / size; }
+.win11 .msc-fly { position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(460px, 100%); background: #fff; box-shadow: var(--msc-sh64); pointer-events: auto; overflow: hidden; overflow: clip; animation: msc-in .26s cubic-bezier(.1, .9, .2, 1); }
+.win11 .msc-fly-m { width: min(680px, 100%); }
+.win11 .msc-fly-l { width: min(1080px, calc(100% - 24px)); }
+@keyframes msc-in { from { transform: translateX(48px); opacity: 0; } }
+.win11 .msc-fh { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 18px 16px 8px 24px; }
+.win11 .msc-fhx { flex: 1; min-width: 0; }
+.win11 .msc-fh h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.win11 .msc-fsub { margin: 2px 0 0; font-size: 13px; color: var(--msc-fg3); overflow-wrap: anywhere; }
+.win11 .msc-fcmd { flex: none; min-height: 40px; padding: 0 20px; border-bottom: 1px solid var(--msc-st2); }
+.win11 .msc-fb { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 24px 20px; container-type: inline-size; }
+.win11 .msc-fb > p { margin: 0 0 12px; }
+.win11 .msc-ff { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--msc-st2); }
+.win11 .msc-dlgw { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .4); pointer-events: auto; animation: msc-fade .15s ease-out; }
+@keyframes msc-fade { from { opacity: 0; } }
+.win11 .msc-dlg { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; padding: 24px; border-radius: 8px; background: #fff; box-shadow: var(--msc-sh64); }
+.win11 .msc-dlg h2 { margin: 0 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; }
+.win11 .msc-dlg .msc-fb { padding: 0 0 8px; }
+.win11 .msc-dlg .msc-ff { justify-content: flex-end; padding: 16px 0 0; border: 0; }
+
+/* form parts inside flyouts */
+.win11 .msc-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; }
+.win11 .msc-flab { font-weight: 600; font-size: 14px; }
+.win11 .msc-req { margin-left: 3px; font-style: normal; color: var(--msc-red2); }
+.win11 .msc-field textarea { height: auto; min-height: 60px; padding: 6px 10px; resize: vertical; line-height: 20px; }
+.win11 .msc-field input:disabled { background: var(--msc-bg3); color: var(--msc-fg3); border-color: var(--msc-st2); }
+.win11 .msc-hint { font-size: 12px; line-height: 16px; color: var(--msc-fg3); }
+.win11 .msc-fs { margin: 0 0 16px; padding: 0; border: 0; }
+.win11 .msc-fs legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.win11 .msc-radio, .win11 .msc-ckl { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; cursor: pointer; }
+.win11 .msc-radio input, .win11 .msc-ckl input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--msc-brand); cursor: pointer; }
+.win11 .msc-radio span { display: flex; flex-direction: column; }
+.win11 .msc-radio small { font-size: 12px; line-height: 16px; color: var(--msc-fg3); }
+.win11 .msc-cklist { display: flex; flex-direction: column; }
+.win11 .msc-mlist { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--msc-st2); border-radius: 4px; max-height: 260px; overflow: auto; }
+.win11 .msc-mlist li { display: flex; flex-direction: column; padding: 6px 10px; border-top: 1px solid var(--msc-st3); font-size: 13px; overflow-wrap: anywhere; }
+.win11 .msc-mlist li:first-child { border-top: 0; }
+.win11 .msc-mlist li span { color: var(--msc-fg3); font-size: 12px; }
+.win11 .msc-done { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 8px; }
+.win11 .msc-done > svg { width: 40px; height: 40px; color: var(--msc-green); }
+.win11 .msc-done h3 { margin: 4px 0 0; font-size: 16px; font-weight: 600; }
+.win11 .msc-done p { margin: 0; }
+.win11 .msc-sw { position: relative; display: inline-block; width: 40px; height: 20px; border: 1px solid var(--msc-fg3) !important; border-radius: 10px; background: #fff !important; vertical-align: middle; }
+.win11 .msc-sw i { position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--msc-fg3); transition: left .12s; }
+.win11 .msc-sw.on { background: var(--msc-brand) !important; border-color: var(--msc-brand) !important; }
+.win11 .msc-sw.on i { left: 23px; background: #fff; }
+.win11 .msc-sw:hover:not(.on) { border-color: var(--msc-fg1) !important; }
+.win11 .msc-sw:hover:not(.on) i { background: var(--msc-fg1); }
+.win11 .msc-sw.on:hover { background: var(--msc-brand-h) !important; }
+.win11 .msc-ul { margin: 0; padding-left: 18px; }
+
+/* sections inside flyouts */
+.win11 .msc-sec { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--msc-st2); border-radius: 8px; background: #fff; min-width: 0; }
+.win11 .msc-sec h3 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.win11 .msc-sec p { margin: 0 0 4px; }
+.win11 .msc-sech { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.win11 .msc-sech h3 { margin: 0; }
+.win11 .msc-hdr { margin: 0; max-height: 280px; overflow: auto; padding: 10px 12px; border: 1px solid var(--msc-st2); border-radius: 4px; background: var(--msc-bg3); font: 12px/18px var(--msc-mono); white-space: pre-wrap; word-break: break-all; user-select: text; }
+.win11 .msc-mbxh { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.win11 .msc-mbxh h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.win11 .msc-mbxh p { margin: 0; overflow-wrap: anywhere; }
+
+/* the email itself (Outlook reading pane look) */
+.win11 .msc-mgrid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(250px, 1fr); gap: 16px; align-items: start; }
+@container (max-width: 720px) { .win11 .msc-mgrid { grid-template-columns: minmax(0, 1fr); } }
+.win11 .msc-mail { padding: 16px 20px 8px; border: 1px solid var(--msc-st2); border-radius: 8px; background: #fff; min-width: 0; }
+.win11 .msc-msubj { margin: 0 0 14px; font-size: 18px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.win11 .msc-mhdr { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.win11 .msc-mhx { flex: 1 1 200px; min-width: 0; }
+.win11 .msc-mfrom { overflow-wrap: anywhere; }
+.win11 .msc-mfrom b { font-weight: 600; }
+.win11 .msc-mfrom span { color: var(--msc-fg2); }
+.win11 .msc-mto { font-size: 12px; line-height: 18px; color: var(--msc-fg3); overflow-wrap: anywhere; }
+.win11 .msc-mdate { font-size: 12px; color: var(--msc-fg3); white-space: nowrap; }
+.win11 .msc-av { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 600; user-select: none; }
+.win11 .msc-av-s { width: 24px; height: 24px; font-size: 10px; }
+.win11 .msc-av-l { width: 56px; height: 56px; font-size: 20px; }
+.win11 .msc-matt { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.win11 .msc-att { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 40px; padding: 0 12px 0 8px; border: 1px solid var(--msc-st2); border-radius: 4px; background: #fff; font-size: 13px; }
+.win11 .msc-att svg { width: 18px; height: 18px; color: var(--msc-fg2); }
+.win11 .msc-att span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win11 .msc-att small { color: var(--msc-fg3); font-size: 12px; }
+.win11 .msc-mbody { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--msc-st3); font-family: Aptos, Calibri, var(--msc-font); font-size: 14.5px; line-height: 22px; overflow-wrap: anywhere; }
+.win11 .msc-mbody p { margin: 0 0 12px; }
+.win11 .msc-mbtn { display: inline-block; padding: 9px 22px; border-radius: 2px; background: #0067b8; color: #fff !important; font-weight: 600; letter-spacing: .02em; text-decoration: none; cursor: pointer; }
+.win11 .msc-mbtn:hover { background: #005a9e; text-decoration: underline; }
+.win11 .msc-achs { display: flex; flex-wrap: wrap; gap: 6px; }
+.win11 .msc-ach { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 6px; border: 1px solid; border-radius: 13px; font-size: 12px; white-space: nowrap; }
+.win11 .msc-ach svg { width: 16px; height: 16px; }
+.win11 .msc-ach b { font-weight: 600; }
+.win11 .msc-ach-ok { background: #f1faf1; border-color: #9fd89f; color: var(--msc-green2); }
+.win11 .msc-ach-bad { background: #fdf3f4; border-color: #eeacb2; color: #b10e1c; }
+.win11 .msc-ach-neu { background: var(--msc-bg3); border-color: var(--msc-st1); color: var(--msc-fg2); }
+.win11 .msc-urls { list-style: none; margin: 0; padding: 0; }
+.win11 .msc-urls li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--msc-st3); font-size: 13px; }
+.win11 .msc-urls li:first-child { border-top: 0; padding-top: 0; }
+.win11 .msc-urlt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.win11 .msc-urlt svg { width: 16px; height: 16px; color: var(--msc-fg2); }
+.win11 .msc-arrow { color: var(--msc-fg3); }
+.win11 .msc-urls .msc-mono[data-href], .win11 .msc-clicks .msc-mono[data-href], .win11 .msc-tbl .msc-mono[data-href] { color: var(--msc-link); cursor: default; }
+.win11 .msc-clicks { list-style: none; margin: 0; padding: 0; }
+.win11 .msc-clicks li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-top: 1px solid var(--msc-st3); font-size: 13px; }
+.win11 .msc-clicks li:first-child { border-top: 0; padding-top: 0; }
+.win11 .msc-clicks li > div { min-width: 0; overflow-wrap: anywhere; }
+.win11 .msc-clue { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid #b4d6fa; border-radius: 8px; background: #f5faff; }
+.win11 .msc-clue > svg { width: 24px; height: 24px; color: var(--msc-brand); }
+.win11 .msc-clue h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.win11 .msc-clue ul { margin: 0; padding-left: 18px; }
+.win11 .msc-clue li { margin: 2px 0; }
+
+/* dropdown menus */
+.win11 .msc-menu { position: absolute; z-index: 60; min-width: 180px; max-width: 320px; padding: 4px; border-radius: 4px; background: #fff; box-shadow: var(--msc-sh16); border: 1px solid transparent; user-select: none; }
+.win11 .msc-mi { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 10px 4px 8px; border-radius: 4px; text-align: left; white-space: nowrap; }
+.win11 .msc-mi svg { width: 18px; height: 18px; color: var(--msc-fg2); }
+.win11 .msc-mi:hover:not(:disabled), .win11 .msc-mi:focus-visible { background: var(--msc-bg3); outline: none; }
+.win11 .msc-mi:disabled { color: var(--msc-dis); }
+.win11 .msc-mi:disabled svg { color: var(--msc-dis); }
+.win11 .msc-mck { flex: none; width: 16px; }
+.win11 .msc-mck svg { width: 16px; height: 16px; color: var(--msc-brand); }
+.win11 .msc-msep { height: 1px; margin: 4px -4px; background: var(--msc-st2); }
+
+/* the Edge status bubble that shows where a link really goes */
+.win11 .msc-sb { position: absolute; left: 0; bottom: 0; z-index: 90; max-width: min(70%, 640px); padding: 3px 9px 4px; border: 1px solid #cdcdcd; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; background: #f7f7f7; box-shadow: 0 0 3px rgba(0, 0, 0, .08); font: 12px/16px var(--msc-font); color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.win11 .msc-sb[hidden] { display: none; }
+
+/* page not found */
+.win11 .msc-nf { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 64px; text-align: center; }
+.win11 .msc-nf > svg { width: 48px; height: 48px; color: var(--msc-fg3); }
+
+/* ---------------- narrow windows ---------------- */
+@container msc (max-width: 760px) {
+  .win11 .msc-nav { width: 49px; }
+  .win11 .msc-nl, .win11 .msc-chev, .win11 .msc-ng, .win11 .msc-nk { display: none; }
+  .win11 .msc-ngi.closed { display: block; }
+  .win11 .msc-ngw { margin-top: 0; }
+  .win11 .msc-navx .msc-nav { position: absolute; left: 0; top: 0; bottom: 0; z-index: 25; width: 240px; box-shadow: var(--msc-sh64); }
+  .win11 .msc-navx .msc-nl, .win11 .msc-navx .msc-chev { display: block; }
+  .win11 .msc-navx .msc-ng, .win11 .msc-navx .msc-nk { display: flex; }
+  .win11 .msc-navx .msc-ngw { margin-top: 6px; }
+  .win11 .msc-navx .msc-ngi.closed { display: none; }
+  .win11 .msc-pg { padding: 12px 14px 32px; }
+  .win11 .msc-g2, .win11 .msc-g2-r { grid-template-columns: minmax(0, 1fr); }
+  .win11 .msc-gs { min-width: 0; flex-basis: 220px; }
+  .win11 .msc-fly-l { width: 100%; }
+  .win11 .msc-sbox { width: 160px; }
+}
+@container msc (max-width: 560px) {
+  .win11 .msc-gs, .win11 .msc-ti { display: none; }
+  .win11 .msc-brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+  .win11 .msc-edge > button:nth-child(4), .win11 .msc-edge > button:last-child, .win11 .msc-star { display: none; }
+  .win11 .msc-pg h1 { font-size: 20px; line-height: 28px; }
+  .win11 .msc-fly { width: 100%; }
+  .win11 .msc-fh { padding: 12px 8px 4px 14px; }
+  .win11 .msc-fb { padding: 10px 14px 16px; }
+  .win11 .msc-ff { padding: 12px 14px; }
+  .win11 .msc-fcmd { padding: 0 8px; }
+  .win11 .msc-cards { grid-template-columns: minmax(0, 1fr); }
+  .win11 .msc-kv { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
+  .win11 .msc-kv dd { margin-bottom: 6px; }
+  .win11 .msc-sbox { width: 100%; flex: 1 1 140px; }
+  .win11 .msc-exf { padding: 10px; }
+  .win11 .msc-fld, .win11 .msc-exd .msc-fld { max-width: none; flex: 1 1 120px; }
+  .win11 .msc-cbtn span:not(.msc-cchev) { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+}
+@container msc (max-width: 400px) {
+  .win11 .msc-edge { padding: 0 4px; }
+  .win11 .msc-edge > button { width: 28px; }
+  .win11 .msc-addr { margin: 0 2px; padding: 0 8px; }
+  .win11 .msc-uh { display: none; }
+  .win11 .msc-me { display: none; }
+}
+/* Very short windows: the whole panel scrolls as one, so the header and buttons never squeeze the body to nothing. */
+@container mscfh (max-height: 340px) {
+  .win11 .msc-fly, .win11 .msc-dlg { overflow: auto; }
+  .win11 .msc-fly > *, .win11 .msc-dlg > * { flex: none; }
+  .win11 .msc-fb { min-height: auto; overflow: visible; }
+  .win11 .msc-fh { padding-top: 8px; }
+  .win11 .msc-fh h2, .win11 .msc-dlg h2 { font-size: 16px; line-height: 22px; }
+  .win11 .msc-dlgw { padding: 6px; }
+  .win11 .msc-dlg { padding: 12px 16px; }
+}
