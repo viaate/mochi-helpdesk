@@ -17,7 +17,7 @@
     const doIt = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked: keep playing */ } };
     clearTimeout(saveT); if (now) doIt(); else saveT = setTimeout(doIt, 400);
   }
-  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, final: false, job: null, walk: null, call: null, answers: null, shifts: 0, seenApps: [], talks: {},
+  function fresh(player) { return { v: 1, player, ti: 0, phase: 'todo', done: {}, xp: 0, world: null, start: 0, sandbox: null, sound: true, intro: false, grad: false, final: false, job: null, walk: null, call: null, answers: null, shifts: 0, seenApps: [], talks: {}, side: {},
     coins: 0, earned: 0, inv: {}, certs: {}, retake: {}, streak: 0, quiz: { tokens: 1, seen: [] }, buff: null, wall: null }; }
 
   // ---------------- sound ----------------
@@ -81,6 +81,10 @@
   const allDone = () => !!(S && S.final && S.fin >= 2);
   // The Kali Linux VM switches on in chapter 10.
   const kaliOn = () => !!S && (S.ti >= TK.idx('t28') || allDone());
+  // Certifications from Byte Mart unlock tools on DC01, side jobs in the menu, and a Wi-Fi adapter for Kali.
+  const hasCert = id => !!(S && S.certs && S.certs[id]);
+  const PERK = { wifi: () => hasCert('netplus'), vuln: () => hasCert('secplus') || hasCert('pentest'), web: () => hasCert('pentest'), kaliwifi: () => hasCert('linuxplus') };
+  window.PERKS = k => !!(PERK[k] && PERK[k]());
   const npcName = id => (NPCS.find(n => n.id === id) || { name: 'Kiwi' }).name;
   // Coworker PCs you can sit at, and where they are in the office.
   const PCS = {
@@ -501,7 +505,7 @@
   // DC01 is the server in the IT room. Each coworker PC you sit at (BAKERY-PC-01...) gets its own desktop and apps.
   const CON = { open: false, mode: null, t: null, machine: 'DC01', desks: {}, appIds: {}, desk: null, aduc: null, ps: null, practice: null, busy: false, pending: null,
     hist: [], hi: 0, psFresh: true, inst: {}, wikiEls: {}, lastInput: null, ans: null };
-  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; if (w) { SEC.ensure(w); if (window.KALI) window.KALI.ensure(w); } return w; };
+  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; if (w) { SEC.ensure(w); if (window.KALI) window.KALI.ensure(w); if (window.TOOLS) window.TOOLS.ensure(w); } return w; };
   const conStart = () => CON.mode === 'practice' ? CON.practice.start : S.start;
   // Redraw every open app on this PC (after PowerShell or another app changed something).
   function renderApps(except) {
@@ -518,9 +522,9 @@
   const onChanged = () => { if (CON.mode !== 'practice') save(); };
   const ADMIN_PROMPT = 'PS C:\\Users\\Administrator> ';
   // Every tool is on DC01's desktop from the start, like a real server. Coworker PCs get the PC tools.
-  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
+  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali', 'wifi', 'vuln'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
   const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
-  const appOn = id => id !== 'kali' || kaliOn();
+  const appOn = id => id === 'kali' ? kaliOn() : id === 'wifi' || id === 'vuln' ? window.PERKS(id) : true;
   // Apps that aren't switched on yet stay off the desktop and the Start menu (search still finds them, with a note).
   function syncLocked(root) { if (root) root.querySelectorAll('.w11-dicon[data-app], .w11-grid [data-app]').forEach(b => { if (DC_EXTRA.includes(b.dataset.app)) b.hidden = !appOn(b.dataset.app); }); }
   function extraApp(id, machine) {
@@ -630,7 +634,7 @@
       <p>Look up what you need here, then go back to the phone to finish the call.</p>${chipBox}
       <div class="nbtns"><button data-n="guide">Open guide</button></div><button class="resolve" data-n="phone">Back to the phone \u260e</button>`;
     const canCheck = !!(t.quickFn || TK.quickFor(t).length);
-    const tag = CON.mode === 'practice' ? (CON.practice.shift ? 'Shift \u00b7 ' : 'Practice \u00b7 ') : '';
+    const tag = CON.mode === 'practice' ? (CON.practice.side ? 'Side job \u00b7 ' : CON.practice.shift ? 'Shift \u00b7 ' : 'Practice \u00b7 ') : '';
     const here = kind === 'pc' ? `<p class="where">You're at <b>${esc(CON.machine)}</b>${CON.machine !== t.machine ? `. This ticket is on <b>${esc(t.machine)}</b>!` : ''}</p>` : '';
     return `<p class="tnum">${tag}Ticket #${t.num}</p>${here}<p class="from">From: ${esc(t.from)}</p><h3>${esc(t.title)}</h3><p class="body">"${esc(t.body)}"</p>
       <p class="need-h">What's needed</p><ul>${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${chipBox}
@@ -681,7 +685,7 @@
         const b = e.target.closest('[data-x]'); if (!b) return;
         if (b.dataset.x === 'yes') {
           if (CON.mode === 'ticket') { S.world = TK.worldFor(S.ti); S.start = Date.now(); }
-          else if (CON.mode === 'practice') { CON.practice.world = TK.worldFor(CON.practice.i); CON.practice.start = Date.now(); }
+          else if (CON.mode === 'practice') { CON.practice.world = CON.practice.side ? TK.sideWorld(CON.practice.side) : TK.worldFor(CON.practice.i); CON.practice.start = Date.now(); }
           else S.sandbox = TK.sandbox();
           save(true); closeAppDialogs(); renderApps(); renderNote();
           if (CON.ps) tprint('[DC01 was reset to how it started]', 'hint'); SFX.ok();
@@ -766,7 +770,7 @@
     if (!(t.findings && t.findings.length)) return grade();
     const prev = CON.mode === 'ticket' ? S.answers : CON.ans;
     const ans = prev && prev.id === t.id ? prev.a.slice() : [];
-    const m = cmodal(`<h2>Resolve ticket #${t.num}</h2><p class="muted">Good ticket notes say what you found. Pick your answers, then Kiwi's grader checks ${esc(kindOf(t) === 'pc' ? t.machine : 'DC01')}.</p>
+    const m = cmodal(`<h2>${t.resolveTitle ? esc(t.resolveTitle) : `Resolve ticket #${t.num}`}</h2><p class="muted">Good ticket notes say what you found. Pick your answers, then Kiwi's grader checks ${esc(kindOf(t) === 'pc' ? t.machine : 'DC01')}.</p>
       ${t.findings.map((f, i) => `<div class="fq"><p>${esc(f.q)}</p><div class="fopts">${shuffled(f.opts.map((o, j) => j), t.num * 7 + i).map(j => `<button data-f="${i}:${j}" class="${ans[i] === j ? 'on' : ''}">${esc(f.opts[j])}</button>`).join('')}</div></div>`).join('')}
       <p class="formerr" hidden>Answer every question first.</p>
       <div class="row end"><button data-x="no">Keep working</button><button class="pri" data-x="go">Submit &amp; check</button></div>`);
@@ -817,9 +821,10 @@
     const ctx = { start, answers: answers || [] };
     const r = TK.grade(t, w, ctx);
     const stars = [r.fixed, r.verified, r.tidy];
-    const shift = CON.mode === 'practice' && CON.practice.shift;
-    const xp = !r.fixed ? 0 : xpWith(CON.mode === 'ticket' ? ticketXp(r) : shift ? 30 + 10 * stars.filter(Boolean).length : 0);
-    const pay = CON.mode === 'ticket' || shift ? payFor(r, shift) : null;
+    const shift = CON.mode === 'practice' && CON.practice.shift, side = CON.mode === 'practice' && !!CON.practice.side;
+    const firstSide = side && !sideDone(t.id), nst = stars.filter(Boolean).length;
+    const xp = !r.fixed ? 0 : xpWith(CON.mode === 'ticket' ? ticketXp(r) : side ? (firstSide ? 120 + 20 * nst : 30 + 10 * nst) : shift ? 30 + 10 * nst : 0);
+    const pay = CON.mode === 'ticket' || shift ? payFor(r, shift) : side ? sidePay(r, firstSide) : null;
     const btns = !r.fixed ? '<button class="pri" data-x="back">Keep working</button>' : CON.mode === 'ticket' ? '<button class="pri" data-x="done">Yay! Back to the office</button>'
       : shift ? '<button data-x="done">End my shift</button><button class="pri" data-x="next">Next ticket \u2192</button>' : '<button class="pri" data-x="done">Nice! Close</button>';
     const m = cmodal(resultHTML(t, r, TK.noteFor(t, w, start, ctx), xp, btns, pay));
@@ -828,6 +833,12 @@
       const b = e.target.closest('[data-x]'); if (!b) return;
       m.remove();
       if (b.dataset.x === 'back') return;
+      if (side) {
+        const prev = sideDone(t.id);
+        S.side = S.side || {}; S.side[t.id] = { stars: prev ? prev.stars.map((s, i) => s || stars[i]) : stars, at: Date.now(), n: (prev ? prev.n || 1 : 0) + 1 };
+        collect(xp, pay); save(true); hud();
+        return closeConsole(() => { if (firstSide) say(t.thanks.map(x => ({ who: t.thanksWho || npcName(t.npc), text: x }))); else toast('Side job done again. Nice and tidy!'); });
+      }
       if (CON.mode === 'practice') {
         const best = S.done[t.id]; if (best) best.stars = best.stars.map((s, i) => s || stars[i]);
         if (shift) { collect(xp, pay); S.shifts = (S.shifts || 0) + 1; }
@@ -870,6 +881,25 @@
       });
     };
     if (CON.open) closeConsole(after); else after();
+  }
+  // Side jobs: extra tickets that certifications unlock. They happen on the finished office, on DC01.
+  const sideDone = id => (S && S.side && S.side[id]) || null;
+  function sidePay(r, first) {
+    if (!r.fixed) return null;
+    const stars = [r.fixed, r.verified, r.tidy].filter(Boolean).length;
+    const lines = [[first ? 'Side job, first time' : 'Side job again', first ? 60 : 20], [`${stars} star${stars > 1 ? 's' : ''}`, (first ? 25 : 10) * stars]];
+    if (first && stars === 3) lines.push(['Perfect first try', 100]);
+    const base = lines.reduce((a, l) => a + l[1], 0), total = Math.round(base * bonus());
+    if (certCount()) lines.push([`Certifications +${certCount() * 10}%`, total - base]);
+    return { lines, total, streak: S.streak || 0 };
+  }
+  function startSide(id) {
+    const t = TK.sideById(id); if (!t) return;
+    const c = SH.CERTS.find(x => x.id === t.cert);
+    if (!hasCert(t.cert)) { toast(`Earn ${c ? c.name : 'that certification'} at Byte Mart to unlock this side job.`); return; }
+    SFX.open();
+    openConsole({ mode: 'practice', t, machine: 'DC01', practice: { side: id, i: -1, world: TK.sideWorld(id), start: Date.now() } });
+    toast(`Side job: #${t.num} ${t.title}`);
   }
   // Shift mode: random tickets you've already done, on a fresh server, for bonus XP.
   const shiftPool = () => TK.LIST.filter(t => S.done[t.id] && (kindOf(t) === 'dc' || kindOf(t) === 'pc'));
@@ -1043,7 +1073,7 @@
       if (k === 'home') wikiGo('home');
     });
   }
-  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali'];
+  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali', 'wifi', 'vuln'];
   function wikiGo(page, noHist) {
     if (!WIKI.el) return;
     if (!noHist && page !== WIKI.page) { WIKI.back.push(WIKI.page); WIKI.fwd = []; }
@@ -1123,7 +1153,7 @@
     if (page === 'tools' || TOOL_SECS.includes(page)) {
       const sec = (id, h, open, body, ps) => `<section class="wk-tool" id="wk-${id}"><h2>${h}</h2><p class="wk-opens"><b>Open it:</b> ${open}</p>${body}${ps && ps.length ? `<p class="wk-sub">PowerShell</p>${ps.map(x => codeBlock([x], true)).join('')}` : ''}</section>`;
       return { title: 'Tools guide', path: 'tools', anchor: TOOL_SECS.includes(page) ? page : null, html: `<h1>Tools guide</h1><p>Every window you use at Mochi Co. is a copy of the real one in Windows 11 or Windows Server, so all of this works at a real job too.</p>
-        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
+        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : [], window.PERKS('wifi') ? [['wifi', 'Wi-Fi Analyzer']] : [], window.PERKS('vuln') ? [['vuln', 'Vulnerability Scanner']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
         sec('taskmgr', 'Task Manager', 'press <b>Ctrl+Shift+Esc</b>, or right-click the taskbar and choose <b>Task Manager</b>.',
           `<ul><li><b>Processes</b> shows what's running. Click the <b>CPU</b> or <b>Memory</b> column to sort, so the hungriest thing is on top.</li><li>Right-click a process and choose <b>End task</b> to stop it now. It may come back at the next restart.</li><li><b>Startup apps</b> lists what starts when you sign in. Right-click and <b>Disable</b> to stop it starting. Look at the <b>Command line</b> column: a weird folder like AppData\\Temp is a red flag.</li><li>Watch for look-alike names: <code>svch0st.exe</code> (a zero) is not the real <code>svchost.exe</code>.</li></ul>`) +
         sec('settings', 'Settings: Apps', 'Start > <b>Settings</b> > <b>Apps</b> > <b>Installed apps</b>.',
@@ -1151,7 +1181,11 @@
         (kaliOn() ? sec('kali', 'Kali Linux (a virtual machine)', 'the <b>Kali Linux</b> icon on DC01\'s desktop. It\'s a whole Linux computer running inside DC01 (address <code>10.0.0.50</code>).',
           `<p>Security teams use Kali Linux because it comes with hundreds of tools for checking networks, files and traffic. You type commands in the <b>terminal</b>. The <a href="#" data-go="linux">Linux cheat sheet</a> lists every command this VM knows.</p>
           <ul><li><b>The prompt</b> <code>\u250c\u2500\u2500(kali\u327fkali)-[~]</code> says who you are (kali), which computer (kali) and which folder (<code>~</code> is your home folder, /home/kali).</li><li><b>Tab</b> finishes names, <b>Up arrow</b> repeats, <b>Ctrl+C</b> stops a running command, <b>clear</b> wipes the screen.</li><li><b>Files:</b> <code>ls -la</code> lists everything (dot-files are hidden), <code>cd</code> moves, <code>cat</code> reads, <code>nano</code> edits, <code>rm</code> deletes (no Recycle Bin!).</li><li><b>Search:</b> <code>grep WORD file</code> finds lines. A pipe <code>|</code> feeds one command into the next: <code>strings evidence.bin | grep http</code>.</li><li><b>Hashes:</b> <code>sha256sum file</code> prints a file\'s fingerprint. <code>sha256sum -c list.txt</code> checks files against a list.</li><li><b>Network:</b> <code>ip a</code> (your address), <code>ping</code> (is it up?), <code>nmap -sn 10.0.0.0/24</code> (who\'s on the network), <code>nmap -sV IP</code> (open ports and programs), <code>curl http://IP</code> (read a web page), <code>dig NAME</code> (look up an address).</li><li><b>Packets:</b> <code>tcpdump -r file.pcap -n</code> reads a capture. Add <code>host IP</code> to see one address.</li></ul>
-          <p><b>The rule:</b> only scan what you own or have written permission to test. At Mochi Co. that\'s <code>10.0.0.0/24</code>, and it\'s written down in <code>scope.txt</code>. Scanning other people\'s computers can be against the law, even if you mean well.</p>`) : '') };
+          <p><b>The rule:</b> only scan what you own or have written permission to test. At Mochi Co. that\'s <code>10.0.0.0/24</code>, and it\'s written down in <code>scope.txt</code>. Scanning other people\'s computers can be against the law, even if you mean well.</p>`) : '') +
+        (window.PERKS('wifi') ? sec('wifi', 'Wi-Fi Analyzer', 'the <b>Wi-Fi Analyzer</b> icon on DC01\'s desktop (unlocked by CompTIA Network+).',
+          `<ul><li><b>Listening from</b> picks which of our access points does the listening. Each one hears the networks near it, so switch to hear another room.</li><li><b>Networks</b> lists every Wi-Fi network heard: signal (dBm: -40 is right next to you, -85 is far away), channel, and security. Click one to see the room where it's loudest.</li><li><b>Channels</b> draws each network as a hill. On 2.4 GHz a network is about 5 channels wide, so only <b>1, 6 and 11</b> don't overlap. 5 GHz channels don't overlap at all.</li><li><b>Access points</b> changes our access points' channels and turns the 5 GHz radio on or off. Scan again to check the status.</li><li><b>Rogue access point:</b> a network that pretends to be ours. Mark it <b>Rogue</b>, find it (it's loudest near where it's plugged in), unplug it and report it. Never attack or jam it.</li></ul>`) : '') +
+        (window.PERKS('vuln') ? sec('vuln', 'Vulnerability Scanner', 'the <b>Vulnerability Scanner</b> icon on DC01\'s desktop (unlocked by CompTIA Security+ or PenTest+).',
+          `<ul><li><b>New scan:</b> type the targets (<code>10.0.0.0/24</code> is the whole office). It refuses anything outside our network.</li><li><b>Credentialed checks</b> let the scanner sign in to DC01 with its own read-only account and read Group Policy and groups. They find far more.</li><li><b>Web app checks</b> (CompTIA PenTest+) read what our web servers show, like open folders.</li><li>Each finding has a <b>CVSS</b> score from 0 to 10. Fix <b>Critical</b> and <b>High</b> first, then plan the rest.</li><li>Fix things in the real tools (Firewall, Group Policy, AD Users and Computers), then <b>scan again</b>. The results show what's fixed since last time.</li><li>Found passwords? Never open or use them. Report them.</li></ul>`) : '') };
     }
     if (page === 'linux') {
       const K = window.KALI, H = (K && K.HELP) || {};
@@ -1345,7 +1379,7 @@
         html += `<div class="sgrid">${SH.CERTS.map(c => {
           const got = S.certs[c.id], price = certPrice(c);
           const side = got ? `<span class="owned">Certified ✓</span><small class="have">${got.score} of 5</small>` : priceBtn(c, price, S.retake[c.id] ? 'Retake' : 'Take the exam');
-          return cardOf(Object.assign({}, c, { cat: 'cert', desc: c.about }), side, `<p class="sfor"><b>Jobs:</b> ${esc(c.job)}</p>`);
+          return cardOf(Object.assign({}, c, { cat: 'cert', desc: c.about }), side, `<p class="sfor"><b>Jobs:</b> ${esc(c.job)}</p>${c.unlocks ? `<p class="sfor"><b>Unlocks:</b> ${esc(c.unlocks.text)}</p>` : ''}`);
         }).join('')}</div>`;
       } else {
         if (cat === 'lab') {
@@ -1411,6 +1445,7 @@
       save(true); hud();
       body.innerHTML = pass ? `<div class="certok"><div class="certcard"><i>${c.icon}</i><p class="kick">Certificate of achievement</p><h3>${esc(S.player.name)}</h3><p>has passed</p><h2>${esc(c.name)}</h2><p class="muted small">Mochi Co. practice exam · ${score} of 5 · ${esc(TK.today())}</p></div>
           <p><b>New perk:</b> +10% coins and XP from now on (you have ${certCount()} cert${certCount() > 1 ? 's' : ''}: +${certCount() * 10}%).</p>
+          ${c.unlocks ? `<p><b>Unlocked:</b> ${esc(c.unlocks.text)}.${TK.SIDE.some(x => x.cert === c.id) ? ' Find side jobs in the menu (Esc) > Tickets.' : ''}</p>` : ''}
           <p class="muted small">The real ${esc(c.name)} exam is longer and harder, with more topics. This was a taste! The wiki's IT careers page says which jobs ask for it.</p>
           <div class="row end"><button class="pri" data-close autofocus>Hoo! ♡</button></div></div>`
         : `<div class="certno"><h3>${score} of 5. ${score === 3 ? 'So close!' : score ? 'Not this time.' : 'Time to hit the books!'}</h3><p>You need 4 to pass. The voucher is used up (like a real exam), but a retake is <b>half price</b>: ${coinIcon}${certPrice(c)}.</p>
@@ -1478,6 +1513,15 @@
     magnifier: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M38 38l12 12" stroke="#b48a6a" stroke-width="7" stroke-linecap="round"/><path d="M38 38l12 12" stroke="#4a3352" stroke-width="2" stroke-linecap="round" opacity=".35"/><circle cx="28" cy="28" r="13" fill="#c9f1ff" stroke="#4a3352" stroke-width="3"/><path d="M21 26a8 8 0 0 1 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="26" cy="31" r="2.2" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="27" r="1.6" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="33" r="1.2" fill="#f2b07a"/></svg>',
     hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l5.6 12 13 1.4-9.8 8.8 2.8 12.8L32 40.4 20.4 47l2.8-12.8-9.8-8.8 13-1.4z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="27" cy="31" r="1.8" fill="#4a3352"/><circle cx="37" cy="31" r="1.8" fill="#4a3352"/><path d="M29 36q3 2.5 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
   };
+  function sideListHTML() {
+    return `<h3 class="chh">Side jobs <small>certifications from Byte Mart unlock them</small></h3><ul class="tlist">${TK.SIDE.map(t => {
+      const c = SH.CERTS.find(x => x.id === t.cert), got = hasCert(t.cert), d = sideDone(t.id);
+      const st = !got ? `<span class="later">Needs ${esc(c ? c.name : t.cert)}</span>`
+        : d ? `<span class="st">${d.stars.map(s => `<i class="${s ? 'got' : ''}">\u2605</i>`).join('')}</span><button data-side="${t.id}">Replay</button>`
+          : `<span class="now">New!</span><button class="pri" data-side="${t.id}">Start</button>`;
+      return `<li class="${d ? 'done' : ''}"><b>#${t.num}</b><span class="tt">${got ? esc(t.title) : '???'}</span>${st}</li>`;
+    }).join('')}</ul>`;
+  }
   function openMenu(tab) {
     if (!S || D.open) return;
     SFX.open();
@@ -1486,7 +1530,7 @@
     const show = i => {
       m.querySelectorAll('[data-mt]').forEach(b => b.classList.toggle('on', +b.dataset.mt === i));
       if (i === 0) body.innerHTML = `<div class="shiftbox"><div><h3>Shift mode</h3><p class="muted">Random tickets you've already done, on a fresh server, back to back. +30 XP and 20 coins each, plus more per star.${S.shifts ? ` Shift tickets done: <b>${S.shifts}</b>.` : ''}</p></div><button class="pri" data-shift="1" ${shiftPool().length >= 3 ? '' : 'disabled title="Finish 3 computer tickets first"'}>Start a shift</button></div>
-        <p class="muted">You are a <b>${esc(jobNow())}</b>. Finished tickets can be replayed for practice (no XP, but you can earn missing stars).</p>` + TK.CHAPTERS.map(c => `<h3 class="chh">Chapter ${c.n}: ${esc(c.name)} <small>${esc(c.job)}</small></h3><ul class="tlist">${TK.LIST.filter(t => t.ch === c.n).map(t => {
+        <p class="muted">You are a <b>${esc(jobNow())}</b>. Finished tickets can be replayed for practice (no XP, but you can earn missing stars).</p>` + sideListHTML() + TK.CHAPTERS.map(c => `<h3 class="chh">Chapter ${c.n}: ${esc(c.name)} <small>${esc(c.job)}</small></h3><ul class="tlist">${TK.LIST.filter(t => t.ch === c.n).map(t => {
         const d = S.done[t.id], i2 = TK.LIST.indexOf(t), k = kindOf(t);
         const gb = d || (i2 === S.ti && S.phase === 'active') ? `<button data-guide="${i2}">Guide</button>` : '';
         const st = d ? `<span class="st">${d.stars.map(s => `<i class="${s ? 'got' : ''}">\u2605</i>`).join('')}</span>${gb}${k === 'dc' || k === 'pc' ? `<button data-replay="${i2}">Replay</button>` : ''}` : i2 === S.ti ? `<span class="now">${S.phase === 'active' ? 'In progress' : 'Up next'}</span>${gb}` : '<span class="later">Coming up</span>';
@@ -1505,6 +1549,7 @@
         <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator, Incident Responder, Threat Hunter, Security Engineer and Digital Forensics Analyst. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
         <h3>Mochi Coins and Byte Mart</h3><p>Tickets pay coins: more for every star, a bonus for 3-star streaks, and sometimes a tip. Kiwi's pop quiz board in the office (look for the <b>?</b>) pays coins for right answers. Spend them at <b>Byte Mart</b>, the vending machine in the break room, or press the coin counter at the top: helpful gear, VM checkpoints, real certification exams (+10% coins and XP each), a homelab that earns coins on every ticket, and cute stuff.</p>
         <h3>Shift mode</h3><p>After a few tickets, press <b>Start a shift</b> in the Tickets tab for endless random tickets on a fresh server.</p>
+        <h3>Certifications unlock tools</h3><p>Each certification from Byte Mart unlocks something: <b>Network+</b> the Wi-Fi Analyzer, <b>Security+</b> the Vulnerability Scanner, <b>PenTest+</b> its web checks, <b>Linux+</b> a Wi-Fi adapter for Kali. Most come with <b>side jobs</b> in the Tickets tab, which pay well the first time.</p>
         <h3>Is this a real server?</h3><p>No: DC01 is a pretend Active Directory that runs in your browser, so it's free and needs nothing installed. It copies how the real ActiveDirectory PowerShell module and AD Users &amp; Computers behave, including their real error messages. When you want the real thing, Windows Server 2025 has a free 180-day evaluation you can run in Hyper-V.</p>
         <h3>Free forever</h3><p>No accounts, no paywall. Your progress is saved in this browser only.</p></div>`;
       if (i === 3) body.innerHTML = `<div class="settings"><label class="ck big"><input type="checkbox" id="set-sound" ${S.sound ? 'checked' : ''}><span>Sound effects</span></label>
@@ -1520,6 +1565,7 @@
       if (e.target.closest('[data-look]')) { m.close(); creator(true); return; }
       if (e.target.closest('[data-shopbtn]')) { m.close(); openShop(); return; }
       if (e.target.closest('[data-shift]')) { if (S.phase === 'active' && CON.open) return; m.close(); startShift(); return; }
+      const sj = e.target.closest('[data-side]'); if (sj) { if (S.phase === 'active' && CON.open) return; m.close(); startSide(sj.dataset.side); return; }
       const xp = e.target.closest('[data-xp]'); if (xp) { m.close(); if (xp.dataset.xp === 'out') exportDialog(); else importDialog(); return; }
       const r = e.target.closest('[data-replay]');
       if (r) { const i = +r.dataset.replay; m.close(); openConsole({ mode: 'practice', t: TK.LIST[i], practice: { i, world: TK.worldFor(i), start: Date.now() } }); SFX.open(); return; }

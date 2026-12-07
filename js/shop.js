@@ -102,6 +102,7 @@
         { q: 'A PC beeps and shows nothing at power on. What runs those first hardware checks?', opts: ['POST (power-on self-test)', 'Windows Update', 'Task Manager', 'The DNS server'], why: 'The firmware (UEFI/BIOS) runs POST before Windows loads. Beep codes tell you which part failed, often RAM or video.' },
       ] },
     { id: 'netplus', name: 'CompTIA Network+', short: 'N+', price: 400, color: '#2f7fd8', icon: badge('#2f7fd8', 'N+'), job: 'Network support, junior network admin',
+      unlocks: { apps: ['wifi'], text: 'the Wi-Fi Analyzer on DC01, and 2 Wi-Fi side jobs' },
       about: 'How networks really work: the OSI model, IP addressing and subnets, switching and routing, wireless, and troubleshooting.',
       qs: [
         { q: 'At which OSI layer do routers work?', opts: ['Layer 3 (Network)', 'Layer 2 (Data Link)', 'Layer 1 (Physical)', 'Layer 7 (Application)'], why: 'Routers move packets between networks using IP addresses: that\'s layer 3. Switches use MAC addresses at layer 2.' },
@@ -114,6 +115,7 @@
         { q: 'Which port does SSH use?', opts: ['22', '21', '25', '389'], why: 'SSH is port 22. (21 is FTP, 25 is SMTP mail, 389 is LDAP, the protocol Active Directory speaks.)' },
       ] },
     { id: 'secplus', name: 'CompTIA Security+', short: 'S+', price: 550, color: '#d9457f', icon: badge('#d9457f', 'S+'), job: 'Security analyst, SOC analyst, sysadmin',
+      unlocks: { apps: ['vuln'], text: 'the Vulnerability Scanner on DC01, and a scanning side job' },
       about: 'The most common first security cert: threats and attacks, security controls, identity, cryptography basics, and incident response.',
       qs: [
         { q: 'What does the CIA triad stand for?', opts: ['Confidentiality, Integrity, Availability', 'Control, Identity, Access', 'Cyber, Internet, Antivirus', 'Confidential, Internal, Audited'], why: 'Keep data secret (confidentiality), correct (integrity) and usable when needed (availability). Ransomware attacks availability.' },
@@ -150,6 +152,7 @@
         { q: 'What does an EDR tool do?', opts: ['Records and responds to suspicious activity on endpoints', 'Blocks spam email only', 'Hands out IP addresses', 'Backs up databases'], why: 'Endpoint Detection and Response watches processes, files and connections on PCs and servers, and can isolate them.' },
       ] },
     { id: 'linuxplus', name: 'CompTIA Linux+', short: 'L+', price: 600, color: '#2f9e6e', icon: badge('#2f9e6e', 'L+'), job: 'Linux admin, threat hunter, security engineer',
+      unlocks: { text: 'a USB Wi-Fi adapter for the Kali VM (nmcli and iw). Kali itself turns on in chapter 10' },
       about: 'Linux from the command line: files and permissions, users, processes, networking, and keeping Linux systems secure.',
       qs: [
         { q: 'Which command shows hidden files (names starting with a dot) too?', opts: ['ls -a', 'ls -h', 'cat -a', 'pwd -a'], why: 'ls -a lists all files. Linux hides any name that starts with a dot, like .bashrc.' },
@@ -162,6 +165,22 @@
         { q: 'How do you check that a download wasn\'t changed?', opts: ['Compare its sha256sum with the hash the official site publishes', 'Check that the file name looks right', 'See if the file is big', 'Open it and see what happens'], why: 'A matching SHA-256 hash means it\'s exactly the file the publisher made. Names are easy to fake.' },
       ] },
   ];
+
+  // PenTest+ goes in after CySA+ (see the splice below).
+  const PENTEST = { id: 'pentest', name: 'CompTIA PenTest+', short: 'P+', price: 800, color: '#e0663a', icon: badge('#e0663a', 'P+'), job: 'Penetration tester, vulnerability assessment analyst',
+    unlocks: { apps: ['vuln'], text: 'web checks in the Vulnerability Scanner (and the scanner itself), and an approved-pentest side job' },
+    about: 'Penetration testing done right: permission and scope first, then recon, vulnerability scanning, careful testing, and a report the owner can act on.',
+    qs: [
+      { q: 'Before a penetration test starts, what must you have?', opts: ['Written permission that says what you may test (the scope)', 'A fast internet connection', 'The admin password', 'Nothing, as long as you mean well'], why: 'No permission, no test. The signed rules of engagement say what\'s in scope, when, and how. Without them, "testing" is just breaking in.' },
+      { q: 'What is the "scope" of a pentest?', opts: ['The list of systems you\'re allowed to test, and how', 'The tester\'s favorite tools', 'How long the report is', 'The price of the test'], why: 'The scope draws the line. Anything outside it (like a vendor\'s website) is off limits, even if it looks related.' },
+      { q: 'During a test you find a file full of passwords. What do you do?', opts: ['Stop, don\'t open or use them, and report it right away', 'Try them on every system to see what opens', 'Delete the file so nobody else finds it', 'Share it in the team chat'], why: 'Found secrets get reported, not used. Critical findings go to the owner straight away, not weeks later in the report.' },
+      { q: 'Which comes first in a pentest?', opts: ['Planning and scoping', 'Writing the report', 'Cleaning up', 'Scanning everything you can find'], why: 'Plan and scope, then recon, then scanning and testing, then the report. Skipping the planning is how testers end up somewhere they shouldn\'t be.' },
+      { q: 'What\'s the most useful thing in a pentest report?', opts: ['Each finding, how serious it is, and how to fix it', 'A list of every tool the tester used', 'Screenshots of the tester\'s desktop', 'A single score out of 100'], why: 'The owner has to act on it. Clear findings, honest severity and a fix for each one make a report worth paying for.' },
+      { q: 'What does a vulnerability scanner do?', opts: ['Checks systems for known weaknesses and lists them', 'Breaks into systems by itself', 'Speeds up the network', 'Blocks attacks as they happen'], why: 'A scanner compares what it sees (versions, settings, open ports) against known problems. A person still has to judge the results.' },
+      { q: 'Vulnerability scan or penetration test?', opts: ['A scan lists possible weaknesses; a pentest has a person dig in and judge which ones really matter', 'They\'re exactly the same thing', 'A scan is illegal and a pentest isn\'t', 'A pentest only checks Wi-Fi'], why: 'Scans are automatic and broad. Pentests add a human who confirms findings, removes false alarms and explains the real risk.' },
+      { q: 'The client says "test our website, but not the payment system." The payment system is...', opts: ['Out of scope: don\'t touch it', 'In scope, because it\'s part of the website', 'Fine to test quickly', 'Fine to test at night'], why: 'Out of scope means out of scope, however tempting. Ask for written permission if you think it should be tested.' },
+    ] };
+  CERTS.splice(CERTS.findIndex(c => c.id === 'cysa') + 1, 0, PENTEST);
 
   // Kiwi's pop quiz (the whiteboard in the open office). One question after each ticket.
   const TRIVIA = [

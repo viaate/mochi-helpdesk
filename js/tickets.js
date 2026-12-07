@@ -1264,6 +1264,174 @@
       chips: ['~/ctf'],
     },
   ];
+
+  // ---------------- Side jobs: unlocked by certifications from Byte Mart, played on the finished office (any time, for coins) ----------------
+  const TL = () => window.TOOLS;
+  const toolLog = (w, c, id, pred) => w.log.some(e => e.t >= ((c && c.start) || 0) && e.id === id && e.op === 'read' && e.by !== 'check' && (!pred || pred(e)));
+  const loudOn = (w, ap) => w.wifi.nearby.some(n => n.band === '2.4' && n.ch === ap.ch24 && (n.hear[ap.id] == null ? -100 : n.hear[ap.id]) >= TL().LOUD);
+  const daExtra = w => { const g = A.findGroup(w, 'Domain Admins'); return g ? g.members.map(id => A.byId(w, id)).filter(o => o && o.type === 'user' && !['administrator', 'kbyteworth'].includes(A.lc(o.sam))) : []; };
+  const avOff = w => [OU.desktops, OU.laptops].some(dn => { const e = SEC.effective(w, dn); return ['DisableRealtimeMonitoring', 'DisableAntiSpyware'].some(k => e[k] && e[k].value && e[k].value.state === 'Enabled'); });
+  const scanLines = (w, opts) => {
+    const s = TL().vulnScan(w, Object.assign({ targets: '10.0.0.0/24', cred: true }, opts), 'check');
+    const c = TL().counts(s);
+    return [`Kiwi's checker scanned ${s.targets}${s.cred ? ' (credentialed)' : ''}${s.web ? ' with web checks' : ''}:`, `   Critical ${c.Critical}   High ${c.High}   Medium ${c.Medium}   Low ${c.Low}`, ''].concat(s.findings.filter(f => f.sev !== 'Info').map(f => `   ${f.sev.padEnd(8)} ${f.title} (${f.host || f.ip})`));
+  };
+  const apLines = w => ['Access points (2.4 GHz):'].concat(w.wifi.aps.map(a => { const h = TL().apHealth(w, a); return `   ${a.name.padEnd(10)} channel ${String(a.ch24).padEnd(3)} 5 GHz ${a.on5 ? 'on ' : 'OFF'}  ${h.status}`; }));
+  const SIDE = [
+    {
+      id: 's1', side: true, cert: 'netplus', num: 2001, npc: 'biscuit', title: 'The break room Wi-Fi is sooo slow',
+      from: 'Biscuit Honeypaw (bhoneypaw), Head Baker',
+      body: 'Every lunch break the Wi-Fi in the break room crawls. My recipe videos buffer forever and the delivery tablet keeps dropping off. The other rooms seem fine?',
+      need: ['Open the Wi-Fi Analyzer on DC01 and scan, listening from AP-BREAK.', 'Look at the Channels graph: which networks overlap AP-BREAK?', 'In Access points, put all three of our access points on channels 1, 6 and 11 (one each), and keep each one off a loud neighbor\'s channel.', 'Turn AP-BREAK\'s 5 GHz radio back on.', 'Scan again to check every access point says Good.'],
+      thanks: ['Videos load instantly now! What did you do, wizard?', 'Channels? Like TV? Huh. Anyway, thank you!!'],
+      lesson: {
+        title: 'Wi-Fi channels: 1, 6 and 11',
+        why: ['2.4 GHz Wi-Fi only has 11 channels here, and each network is about 5 channels wide. Neighbors on overlapping channels (like 4 and 6) garble each other, which is worse than sharing the same channel.',
+          'Only channels 1, 6 and 11 don\'t overlap each other at all. So Wi-Fi pros give each access point one of those three, and put access points that hear each other on different ones.',
+          'Check the neighbors too: the noodle shop\'s router is right behind the break room wall on channel 1. And 5 GHz has many more channels that never overlap, so keep it on: phones and laptops move there when they can.'],
+        words: [['Channel', 'A slice of the radio band. Networks on the same or nearby channels have to share the air.'], ['dBm', 'Signal strength. -40 is very strong (close), -70 is okay, -90 is barely there.'], ['Co-channel', 'Two networks on the same channel. They take turns talking: slower, but polite.'], ['Overlapping', 'Two networks on nearby channels (like 4 and 6). They talk over each other: much worse.'], ['Access point (AP)', 'The box on the ceiling that makes the Wi-Fi.']],
+        guiLabel: 'Wi-Fi Analyzer', guiApp: 'wifi',
+        gui: ['Open Wi-Fi Analyzer on DC01. Set Listening from to AP-BREAK and press Scan.', 'Open the Channels tab. Each hill is a network: AP-BREAK\'s hill overlaps others.', 'Open the Access points tab. Give each access point its own channel: 1, 6 or 11.', 'AP-BREAK hears the noodle shop loudly on channel 1, so give AP-BREAK 6 or 11. AP-OFFICE hears BobaBarn on 11, so give it 1 or 6.', 'Tick 5 GHz on for AP-BREAK.', 'Press Scan again. Every access point should say Good.'],
+        ps: [], check: ['Every access point says Good in the Access points tab, after a fresh scan.'],
+        note: 'Auto channel exists, but it isn\'t magic: it often picks badly when every access point is busy. Pros check with an analyzer.',
+      },
+      findings: [
+        { q: 'Why do Wi-Fi pros use only channels 1, 6 and 11 on 2.4 GHz?', opts: ['They\'re the only ones that don\'t overlap each other', 'They\'re the fastest channels', 'The other channels are against the law'], a: 0, why: 'Each 2.4 GHz network is about 5 channels wide, so only 1, 6 and 11 stay clear of each other.' },
+        { q: 'What was slowing down the break room?', opts: ['AP-BREAK was on channel 4, overlapping AP-IT and the noodle shop\'s Wi-Fi', 'Too many people eat lunch there', 'The access point was broken'], a: 0, why: 'Channel 4 overlaps both 1 and 6, so AP-BREAK fought with its neighbors all day.' },
+        { q: 'Why turn the 5 GHz radio back on?', opts: ['5 GHz has lots of channels that don\'t overlap, and it\'s faster up close', '5 GHz goes through walls better', '5 GHz uses less electricity'], a: 0, why: '5 GHz has many clean channels. It doesn\'t go through walls as well, which is actually nice: less interference from next door.' },
+      ],
+      setup(w) { TL().SC.slowWifi(w); }, after() { },
+      checks: [
+        { label: 'Every access point is on channel 1, 6 or 11', test: w => w.wifi.aps.every(a => [1, 6, 11].includes(a.ch24)), fail: w => `${w.wifi.aps.filter(a => ![1, 6, 11].includes(a.ch24)).map(a => `${a.name} is on channel ${a.ch24}`).join(', ')}. Use 1, 6 or 11: the channels that don't overlap.` },
+        { label: 'No two of our access points share a channel', test: w => new Set(w.wifi.aps.map(a => a.ch24)).size === w.wifi.aps.length, fail: w => { const d = w.wifi.aps.filter(a => w.wifi.aps.some(b => b !== a && b.ch24 === a.ch24)); return `${d.map(a => a.name).join(' and ')} are on the same channel (${d[0] ? d[0].ch24 : ''}). Give each access point its own: 1, 6 and 11.`; } },
+        { label: 'No access point sits on a loud neighbor\'s channel', test: w => !w.wifi.aps.some(a => loudOn(w, a)), fail: w => `${w.wifi.aps.filter(a => loudOn(w, a)).map(a => `${a.name} shares channel ${a.ch24} with a loud neighbor`).join(', ')}. Look at the Channels graph from that access point.` },
+        { label: 'AP-BREAK\'s 5 GHz radio is on', test: w => TL().apById(w, 'ap3').on5, fail: 'AP-BREAK\'s 5 GHz radio is still off. Tick it on in the Access points tab.' },
+        { label: 'You scanned the air to find the problem', test: (w, c) => toolLog(w, c, 'wifi:scan'), fail: 'Scan with the Wi-Fi Analyzer first, so you know what you\'re fixing.' },
+      ],
+      targets: ['wifi:*'], verify: ['wifi:scan'],
+      quickFn: w => { TL().wifiScan(w, 'ap3', 'check'); return apLines(w); },
+      chips: [],
+    },
+    {
+      id: 's2', side: true, cert: 'netplus', num: 2002, npc: 'pip', title: 'Two MochiCo Wi-Fis?',
+      from: 'Pip Ribbitson (pribbitson), Barista',
+      body: 'Weird thing: on my phone there are TWO networks called MochiCo now, and one of them doesn\'t even need a password! Is that a new one for customers? Should I use it?',
+      need: ['Open the Wi-Fi Analyzer and scan. Find the "MochiCo" that isn\'t one of our access points.', 'Find out where it is: which of our access points hears it loudest?', 'Mark it Rogue. Mark Pip\'s phone hotspot Friendly (it\'s a coworker, not an attack). Leave our neighbors Friendly.', 'In Settings, turn on rogue access point alerts so the controller warns us next time.'],
+      thanks: ['A fake MochiCo?! I almost joined it. Good thing I asked first.', 'Kiwi found a tiny travel router taped under the break room table. She\'s "having a word" with whoever plugged it in. Hoo, indeed.'],
+      lesson: {
+        title: 'Rogue access points and evil twins',
+        why: ['A rogue access point is a Wi-Fi box on (or near) our network that IT didn\'t set up. Sometimes it\'s someone who wanted better Wi-Fi at their desk. Sometimes it\'s an attacker.',
+          'An evil twin copies our network\'s name (SSID). Devices see "MochiCo" and may join it, and whoever owns that box can watch everything that goes through it. No password is a giant red flag: ours uses WPA3-Enterprise.',
+          'A real one shows a different BSSID (its hardware address) and maker. The access point that hears it loudest is closest to it: that tells you which room to search. Then you unplug it. You never attack or jam it, and you leave the neighbors\' Wi-Fi alone: jamming other networks is against the law.'],
+        words: [['SSID', 'The network name you see on your phone, like MochiCo.'], ['BSSID', 'The hardware address of one access point radio. Two networks can share an SSID, never a BSSID.'], ['Rogue AP', 'An access point IT didn\'t set up.'], ['Evil twin', 'A rogue AP that copies a real network\'s name to trick devices.'], ['WIDS', 'Wireless intrusion detection: the controller watching the air for rogues.']],
+        guiLabel: 'Wi-Fi Analyzer', guiApp: 'wifi',
+        gui: ['Open Wi-Fi Analyzer and press Scan.', 'In Networks, look for MochiCo rows that say Unclassified. Ours say Mochi Co. and are made by Sprinkle Networks.', 'Click the strange one. Read Security, Vendor and Loudest at.', 'Press Mark as Rogue. Click Pip\'s Pixel and press Mark as Friendly.', 'Open Settings and turn on "Warn me about rogue access points".'],
+        ps: [], check: ['Nothing in Networks says Unclassified, and the fake MochiCo says Rogue.'],
+        note: 'Wi-Fi tools that "contain" rogues by kicking their users off are real, but they\'re risky and can be illegal if they hit a neighbor. Find it, unplug it, report it.',
+      },
+      findings: [
+        { q: 'Where is the rogue access point?', opts: ['In the break room: AP-BREAK hears it loudest', 'In the IT room, next to DC01', 'Across the street at BobaBarn'], a: 0, why: 'AP-BREAK hears it at -39 dBm: very close. The other access points barely hear it.' },
+        { q: 'Why is a fake "MochiCo" with no password dangerous?', opts: ['Devices may join it by name, and its owner can watch their traffic', 'It makes our real Wi-Fi password longer', 'It uses up the bakery\'s internet'], a: 0, why: 'That\'s an evil twin. Anything not encrypted end to end can be read or changed by whoever runs it.' },
+        { q: 'What happens next?', opts: ['Kiwi finds it in the break room, unplugs it, and we find out who plugged it in', 'Jam it with our own access points', 'Leave it: free Wi-Fi for customers'], a: 0, why: 'Find it, unplug it, report it. Jamming is illegal, and a rogue on our network is never "free Wi-Fi".' },
+      ],
+      setup(w) { TL().SC.rogue(w); }, after() { },
+      checks: [
+        { label: 'The fake "MochiCo" is marked Rogue', test: w => TL().net(w, 'rg1').cls === 'rogue', fail: 'The MochiCo with no password isn\'t marked Rogue yet. Click it in Networks, then Mark as Rogue.' },
+        { label: 'Pip\'s phone hotspot is marked Friendly', test: w => TL().net(w, 'hs1').cls === 'friendly', fail: w => TL().net(w, 'hs1').cls === 'rogue' ? 'You marked Pip\'s phone hotspot as Rogue. It\'s a coworker\'s phone, not an attack: mark it Friendly.' : 'Pip\'s phone hotspot is still Unclassified. Mark it Friendly.' },
+        { label: 'The neighbors\' Wi-Fi is still Friendly', test: w => w.wifi.nearby.filter(n => /^nb/.test(n.id)).every(n => n.cls === 'friendly'), fail: 'You changed a neighbor\'s network. NoodleNook and BobaBarn are next door: they should stay Friendly.' },
+        { label: 'Rogue access point alerts are on', test: w => w.wifi.wids, fail: 'Turn on rogue access point alerts in the Wi-Fi Analyzer\'s Settings, so we hear about the next one.' },
+        { label: 'You scanned the air', test: (w, c) => toolLog(w, c, 'wifi:scan'), fail: 'Scan with the Wi-Fi Analyzer first.' },
+      ],
+      targets: ['wifi:*'], verify: ['wifi:scan'],
+      quickFn: w => { TL().wifiScan(w, 'ap3', 'check'); return ['Networks with our name:'].concat(TL().radios(w).filter(r => /^mochico/i.test(r.ssid) && !r.ours).map(r => `   ${r.ssid} ${r.mac} ${r.sec.padEnd(14)} ${r.cls || 'Unclassified'}`), ['', 'Other networks:'], w.wifi.nearby.filter(n => !/^mochico/i.test(n.ssid)).map(n => `   ${n.ssid.padEnd(18)} ${n.cls || 'Unclassified'}`), ['', `Rogue alerts: ${w.wifi.wids ? 'on' : 'OFF'}`]); },
+      chips: [],
+    },
+    {
+      id: 's3', side: true, cert: 'secplus', num: 2003, npc: 'kiwi', title: 'Monthly vulnerability scan',
+      from: 'Kiwi Byteworth (kbyteworth), IT Lead',
+      body: 'First Monday of the month: vulnerability scan day! Scan the whole office with credentials, fix every Critical and High finding, and leave the Lows on the list for later. Then scan again so the report shows them fixed.',
+      need: ['Open the Vulnerability Scanner on DC01. Scan 10.0.0.0/24 with credentialed checks on.', 'Read each Critical and High finding: what it is, and how to fix it.', 'Fix them with the right tool: Windows Defender Firewall, Group Policy Management, and AD Users and Computers.', 'Leave the Low findings alone (plan them for later).', 'Scan again: no Critical or High findings left.'],
+      thanks: ['Zero Criticals, zero Highs! Look at that beautiful report.', 'And you left the Lows on the list instead of rushing. That\'s exactly how vulnerability management works: worst first, then plan the rest. Hoo!'],
+      lesson: {
+        title: 'Scan, fix the worst first, scan again',
+        why: ['A vulnerability scanner checks every computer for known weaknesses: open doors (ports), old software, and risky settings. A credentialed scan also signs in with an admin account to read settings like Group Policy and group members.',
+          'Every finding gets a CVSS score from 0 to 10 and a severity: Critical, High, Medium, Low or Info. You fix the worst first. Lows usually get planned for later, or accepted as a known risk.',
+          'The scanner only finds problems. You fix them with the tools you already know, then scan again: the second scan is your proof.'],
+        words: [['Vulnerability', 'A weakness someone could use to get in or cause harm.'], ['CVSS', 'Common Vulnerability Scoring System: 0 to 10. 9+ is Critical.'], ['Credentialed scan', 'A scan that signs in, so it can check settings, not just open ports.'], ['Remediation', 'Fixing a finding.'], ['False positive', 'A finding that isn\'t really a problem. Scanners make some!']],
+        guiLabel: 'Vulnerability Scanner', guiApp: 'vuln',
+        gui: ['Open Vulnerability Scanner on DC01. Targets: 10.0.0.0/24. Keep Credentialed checks ticked. Press Start scan.', 'Open Results. Click each Critical and High finding and read How to fix.', 'Telnet: Windows Defender Firewall > Inbound Rules > disable the Telnet Server rule.', 'Antivirus off: Group Policy Management > edit Kitchen Display Kiosk > set "Turn off real-time protection" to Not Configured.', 'No lockout: edit Default Domain Policy > Account Lockout Policy > Account lockout threshold: 5.', 'Extra Domain Admin: AD Users and Computers > Domain Admins > Members > remove Pip.', 'Scan again. Criticals and Highs should be 0.'],
+        ps: ['# Telnet', "Disable-NetFirewallRule -DisplayName 'Telnet Server (TCP-In)'", '# Account lockout', 'Set-ADDefaultDomainPasswordPolicy -Identity mochi.local -LockoutThreshold 5', '# Domain Admins', 'Remove-ADGroupMember -Identity \'Domain Admins\' -Members pribbitson'],
+        check: ['A new scan shows 0 Critical and 0 High findings.'],
+        note: 'Talk to Pip before removing admin rights in real life: find out why they had them, and give them a safer way to do that one task.',
+      },
+      findings: [
+        { q: 'Which finding should be fixed first?', opts: ['Group Policy turning off antivirus (Critical)', 'The printer page without HTTPS (Low)', 'The router\'s self-signed certificate (Low)'], a: 0, why: 'Critical first: with antivirus off, any malware runs freely on every desktop.' },
+        { q: 'What do you do with the Low findings?', opts: ['Write them down and plan them: Criticals and Highs come first', 'Stop running the scanner', 'Fix them first because they\'re easiest'], a: 0, why: 'Prioritize by risk, not by how easy something is. Lows get planned, or accepted as a known risk.' },
+      ],
+      setup(w) {
+        SEC.fwAdd(w, { name: 'Telnet Server (TCP-In)', group: 'Telnet Server', dir: 'in', action: 'Allow', protocol: 'TCP', localPort: '23', program: '%SystemRoot%\\System32\\tlntsvr.exe', desc: 'Inbound rule for Telnet. (Kiwi, years ago: for the old label printer. TODO remove!)', created: Date.now() - 900 * 86400000 }, 'story');
+        const k = SEC.gpo(w, 'Kitchen Display Kiosk'); if (k) k.settings.DisableRealtimeMonitoring = { state: 'Enabled' };
+        SEC.gpo(w, SEC.DDP_ID).settings.LockoutBadCount = 0;
+        const da = A.findGroup(w, 'Domain Admins'), u = U(w, 'pribbitson'); if (da && u && !da.members.includes(u.id)) da.members.push(u.id);
+      }, after() { },
+      checks: [
+        { label: 'Telnet (port 23) is closed on DC01', test: w => !SEC.fwAllows(w, '10.0.0.50', 23), fail: 'DC01 still lets Telnet (port 23) in. Disable the firewall rule that allows it.' },
+        { label: 'Group Policy doesn\'t turn off antivirus', test: w => !avOff(w), fail: 'A GPO still turns off real-time protection. Edit Kitchen Display Kiosk and set it to Not Configured.' },
+        { label: 'Accounts lock out after wrong passwords', test: w => { const n = SEC.lockoutThreshold(w); return n >= 3 && n <= 10; }, fail: w => SEC.lockoutThreshold(w) === 0 ? 'Accounts still never lock out. In the Default Domain Policy, set Account lockout threshold to 5.' : `The lockout threshold is ${SEC.lockoutThreshold(w)}. Pick 5 to 10.` },
+        { label: 'Only Administrator and Kiwi are Domain Admins', test: w => !daExtra(w).length, fail: w => `${daExtra(w).map(o => o.display || o.name).join(', ')} is still in Domain Admins.` },
+        { label: 'Active Directory still works', test: w => { const h = KALI.hosts(w).find(x => x.ip === '10.0.0.10'); const open = h ? h.ports.map(p => p[0]) : []; return [53, 88, 135, 389, 445].every(p => open.includes(p)); }, fail: 'You closed a port DC01 needs for Active Directory. Turn that firewall rule back on!' },
+        { label: 'You ran a credentialed scan', test: (w, c) => toolLog(w, c, 'vuln:scan', e => /cred/.test(e.d || '')), fail: 'Run a scan with Credentialed checks on, so the scanner can see Group Policy and groups.' },
+      ],
+      targets: w => { const r = w.fw.rules.find(x => x.name === 'Telnet Server (TCP-In)'), k = SEC.gpo(w, 'Kitchen Display Kiosk'), da = A.findGroup(w, 'Domain Admins'), u = U(w, 'pribbitson');
+        return ['vuln:*', r ? 'fw:' + r.id : 'fw:none', k ? 'gpo:' + k.id : 'gpo:none', 'gpo:' + SEC.DDP_ID, da ? da.id : 'g:none', u ? u.id : 'u:none']; },
+      verify: ['vuln:scan'],
+      quickFn: w => scanLines(w, {}),
+      chips: ['10.0.0.0/24'],
+    },
+    {
+      id: 's4', side: true, cert: 'pentest', num: 2004, npc: 'marsha', title: 'Our first pentest',
+      from: 'Marsha Mallow (mmallow), CEO',
+      body: 'Our insurer wants a penetration test, and Kiwi says you\'re certified now! I\'ve signed the rules of engagement: test the office network, 10.0.0.0/24, and nothing else. Find what an attacker would find, and write me a report.',
+      need: ['Read the rules of engagement (Scope rules in the Vulnerability Scanner).', 'Scan 10.0.0.0/24 with web checks on.', 'Open every Critical and High finding and read the details.', 'Don\'t scan anything outside the scope, even if someone asks.', 'Resolve the ticket to write your report: what you found, how bad it is, and what to do.'],
+      thanks: ['What a report! A passwords file, just sitting on a web server? I\'m having words with whoever made that.', 'Kiwi is changing every one of those passwords right now. And thank you for NOT opening that file. That\'s why we trust you.'],
+      resolveTitle: 'Write the pentest report',
+      lesson: {
+        title: 'A pentest, done right',
+        why: ['A penetration test is an attack you\'re invited to do. It starts with paperwork: the rules of engagement say what you may test (the scope), when, and what\'s off limits. Stepping outside the scope is breaking in, not testing.',
+          'Testers start like an attacker would: find the hosts, scan for weaknesses, and look closer at anything that answers on the web. Web checks read what web servers show to anyone who asks.',
+          'If you find secrets, like a passwords file, you don\'t open or use them. You report them straight away, and the report explains each finding, how serious it is, and how to fix it.'],
+        words: [['Penetration test', 'An approved, scoped test that looks for the holes a real attacker would find.'], ['Rules of engagement', 'The signed agreement: scope, dates, and what\'s off limits.'], ['Scope', 'Exactly which systems you may test.'], ['Directory listing', 'A web server showing a list of its files, because nobody put a page there.'], ['Finding', 'One problem in the report, with its severity and the fix.']],
+        guiLabel: 'Vulnerability Scanner', guiApp: 'vuln',
+        gui: ['Open Vulnerability Scanner. Read Scope rules first.', 'New scan: targets 10.0.0.0/24. Tick Web app checks. Start scan.', 'Open Results. Click the Critical one and read it all. Then the High one.', 'Want to see it yourself? On Kali (from chapter 10), `curl http://10.0.0.26:8080/` shows the folder list. (Kiwi blocks opening the files.)', 'Press Resolve ticket and answer the report questions.'],
+        ps: [], check: ['Every Critical and High finding has been opened and read.'],
+        note: 'Someone may ask you to "just check" something outside the scope. The answer is always: get it added to the rules of engagement in writing first.',
+      },
+      findings: [
+        { q: 'What was the most serious finding?', opts: ['A test web server on IT-PC-01 listing an old passwords file', 'The printer page also works without HTTPS', 'The router uses a self-signed certificate'], a: 0, why: 'Critical: anyone on the network could download old-passwords.xlsx from 10.0.0.26:8080/backup/.' },
+        { q: 'The /backup/ folder holds old-passwords.xlsx. What do you do?', opts: ['Don\'t open or use it: tell Kiwi right away so it comes down and those passwords get changed', 'Download it to check whether the passwords still work', 'Delete it from the server yourself'], a: 0, why: 'Testers report secrets, they never use them. Critical findings get reported immediately, not just in the final report.' },
+        { q: 'What else did the web checks find?', opts: ['The printer\'s admin page has no password', 'The Wi-Fi is on the wrong channel', 'DC01 needs more memory'], a: 0, why: 'The printer page says its admin password isn\'t set: anyone could change its settings.' },
+        { q: 'Pip asks you to "also check mochi-pos.example while you\'re at it". Is it in scope?', opts: ['No: the POS company owns it, and it\'s not in the rules of engagement', 'Yes: Mochi Co. uses it every day', 'Yes, if the scan is quick'], a: 0, why: 'Using a service doesn\'t make it yours. It needs the owner\'s written permission.' },
+      ],
+      setup(w) { KALI.ensure(w); w.kali.net.testweb = true; w.kali.net.printerOpen = true; }, after() { },
+      checks: [
+        { label: 'You scanned the office with web checks', test: (w, c) => toolLog(w, c, 'vuln:scan', e => /web/.test(e.d || '')), fail: 'Run a scan of 10.0.0.0/24 with Web app checks ticked.' },
+        { label: 'You read the Critical finding', test: (w, c) => toolLog(w, c, 'vuln:finding:dirlist'), fail: 'Open the Critical finding in the scanner and read it.' },
+        { label: 'You read the High finding', test: (w, c) => toolLog(w, c, 'vuln:finding:printer-nopw'), fail: 'Open the High finding (the printer) and read it.' },
+      ],
+      targets: ['vuln:*'], verify: [],
+      quickFn: w => scanLines(w, { web: true }),
+      chips: ['10.0.0.0/24'],
+    },
+  ];
+  const sideById = id => SIDE.find(s => s.id === id) || null;
+  // A side job happens on the finished office: every story ticket's fix, then the side job's problem.
+  function sideWorld(id) {
+    const s = sideById(id); const w = worldFor(LIST.length);
+    if (window.TOOLS) window.TOOLS.ensure(w);
+    if (s) s.setup.call(s, w);
+    w.log = [];
+    return w;
+  }
   const idx = id => LIST.findIndex(t => t.id === id);
 
   // Build the server for ticket i: fresh seed, every earlier ticket's fix, then this ticket's problem.
@@ -1271,6 +1439,7 @@
     const w = A.seed();
     SEC.seed(w);
     if (window.KALI) window.KALI.seed(w);
+    if (window.TOOLS) window.TOOLS.seed(w);
     for (let j = 0; j < i && j < LIST.length; j++) LIST[j].after.call(LIST[j], w);
     if (LIST[i]) LIST[i].setup.call(LIST[i], w);
     w.log = [];
@@ -1299,6 +1468,13 @@
     if (s === 'kali:sweep') return 'a network sweep';
     if (s === 'kali:ip') return 'the VM network settings';
     if (s === 'kali:scope') return 'scope.txt';
+    if (s === 'wifi:scan') return 'a Wi-Fi scan';
+    if (s === 'wifi:wids') return 'rogue access point alerts';
+    if ((m = s.match(/^wifi:ap:(.+)$/))) { const ap = window.TOOLS && w.wifi ? TOOLS.apById(w, m[1]) : null; return ap ? `access point ${ap.name}` : 'an access point'; }
+    if ((m = s.match(/^wifi:net:(.+)$/))) { const n = window.TOOLS && w.wifi ? TOOLS.net(w, m[1]) : null; return n ? `the Wi-Fi network "${n.ssid}"` : 'a Wi-Fi network'; }
+    if (s === 'vuln:scan') return 'a vulnerability scan';
+    if ((m = s.match(/^vuln:finding:(.+)$/))) { const c = window.TOOLS ? TOOLS.checkByKey(m[1]) : null; return c ? `the finding "${c.title}"` : 'a finding'; }
+    if ((m = s.match(/^scope:(.+)$/))) return `an out-of-scope scan of ${m[1]}`;
     return SEC.nameOf(w, id) || s.replace(/^[gc]:/, '');
   }
   const targetsOf = (t, w) => typeof t.targets === 'function' ? t.targets(w) : (t.targets || []);
@@ -1400,6 +1576,14 @@
         } else add(`On Kali: changed ${n}.`);
         continue;
       }
+      if (k === 'wifi') {
+        if (a === 'ap') { const ap = window.TOOLS ? TOOLS.apById(w, b) : null; add(ap ? `Set ${ap.name} to channel ${ap.ch24} on 2.4 GHz${ap.on5 ? ` and ${ap.ch5} on 5 GHz` : ', 5 GHz off'}.` : `Changed ${n}.`); }
+        else if (a === 'net') { const x = window.TOOLS ? TOOLS.net(w, b) : null; add(x ? `Marked the Wi-Fi network "${x.ssid}" (${x.mac}) as ${x.cls ? x.cls[0].toUpperCase() + x.cls.slice(1) : 'Unclassified'}.` : `Changed ${n}.`); }
+        else if (a === 'wids') add(`Turned ${w.wifi && w.wifi.wids ? 'on' : 'off'} rogue access point alerts.`);
+        else add(`Changed ${n}.`);
+        continue;
+      }
+      if (k === 'scope') { add(`Tried to scan ${id.slice(6)}, which is out of scope. (The scanner refused.)`); continue; }
       if (k === 'file' && e.op === 'restore') { add(`Restored ${id.slice(5)} from Previous Versions.`); continue; }
       if (k === 'evt') { add(`Cleared ${n}. (That deletes evidence!)`); continue; }
       if (k === 'pc') {
@@ -1434,6 +1618,14 @@
       if (dns.length) add(`On Kali: looked up ${dns.slice(0, 3).join(', ')}.`);
       if (!did.length) add('Investigated on Kali without changing anything.');
     }
+    if (t.side) {
+      const rd = log.filter(e => e.op === 'read' && e.by !== 'check');
+      const ws = rd.filter(e => e.id === 'wifi:scan').length, vs = rd.filter(e => e.id === 'vuln:scan');
+      if (ws) add(`Scanned the air with the Wi-Fi Analyzer${ws > 1 ? ` (${ws} times)` : ''}.`);
+      if (vs.length) add(`Ran ${vs.length > 1 ? vs.length + ' vulnerability scans' : 'a vulnerability scan'} of the office${vs.some(e => /cred/.test(e.d || '')) ? ', with credentials' : ''}${vs.some(e => /web/.test(e.d || '')) ? ' and web checks' : ''}.`);
+      const fr = [...new Set(rd.filter(e => String(e.id).startsWith('vuln:finding:')).map(e => String(e.id).slice(13)))].map(k2 => window.TOOLS && TOOLS.checkByKey(k2)).filter(Boolean);
+      if (fr.length) add(`Read the details of ${fr.length > 2 ? fr.length + ' findings' : fr.map(c => `"${c.title}"`).join(' and ')}.`);
+    }
     const mods = log.filter(e => e.op !== 'read' && e.op !== 'peek');
     const lastMod = mods.length ? Math.max(...mods.map(e => e.t)) : 0;
     const checked = [...new Set(log.filter(e => e.op === 'read' && e.t >= lastMod).map(e => label(w, e.id)))].slice(0, 4);
@@ -1467,5 +1659,5 @@
   // The job you have while doing ticket i (and what you get promoted to at the end).
   function jobAt(i) { const t = LIST[i]; return t ? CHAPTERS[t.ch - 1].job : 'Security Architect'; }
 
-  window.TICKETS = { CHAPTERS, LIST, JOBS, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx };
+  window.TICKETS = { CHAPTERS, LIST, JOBS, SIDE, sideById, sideWorld, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx };
 })();

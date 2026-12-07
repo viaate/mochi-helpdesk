@@ -139,7 +139,7 @@
   const inNet = ip => { const n = ipNum(ip); return n != null && (n >>> 8) === (ipNum('10.0.0.0') >>> 8); };
   // TCP services DC01 can run, by port. Whether nmap sees them depends on DC01's firewall.
   const SVC = {
-    21: ['ftp', 'Microsoft ftpd'], 53: ['domain', 'Simple DNS Plus'], 88: ['kerberos-sec', 'Microsoft Windows Kerberos'], 135: ['msrpc', 'Microsoft Windows RPC'],
+    21: ['ftp', 'Microsoft ftpd'], 23: ['telnet', 'Microsoft Windows telnetd'], 53: ['domain', 'Simple DNS Plus'], 88: ['kerberos-sec', 'Microsoft Windows Kerberos'], 135: ['msrpc', 'Microsoft Windows RPC'],
     389: ['ldap', 'Microsoft Windows Active Directory LDAP (Domain: mochi.local, Site: Default-First-Site-Name)'], 445: ['microsoft-ds?', ''], 464: ['kpasswd5?', ''],
     636: ['ldapssl?', ''], 3268: ['ldap', 'Microsoft Windows Active Directory LDAP (Domain: mochi.local, Site: Default-First-Site-Name)'], 3269: ['globalcatLDAPssl?', ''],
     3389: ['ms-wbt-server', 'Microsoft Terminal Services'], 5985: ['http', 'Microsoft HTTPAPI httpd 2.0 (SSDP/UPnP)'], 8443: ['https-alt', 'Mochi PosSync 3.2'],
@@ -177,7 +177,10 @@
       const d = SEC.device(w, o.name), dc = o.name === 'DC01', lap = /^LAPTOP/.test(o.name);
       let ports = [];
       if (dc) ports = dcPorts(w, ME);
-      else if ((k.net.rdp || []).includes(o.name) && !rdpDenied(w, o)) ports = [[3389, 'ms-wbt-server', 'Microsoft Terminal Services']];
+      else {
+        if ((k.net.rdp || []).includes(o.name) && !rdpDenied(w, o)) ports.push([3389, 'ms-wbt-server', 'Microsoft Terminal Services']);
+        if (o.name === 'IT-PC-01' && k.net.testweb) ports.push([8080, 'http', 'SimpleHTTPServer 0.6 (Python 3.12.3)']);
+      }
       add({ ip: SEC.IP[o.name], fqdn: lc(o.name) + '.mochi.local', name: o.name, comp: o, os: 'win', ttl: 128, isolated: !!(d && d.isolated), kind: dc ? 'dc' : lap ? 'laptop' : 'desktop',
         mac: dc ? '00:15:5D:0A:00:10' : macFor(o.name, lap), vendor: dc ? 'Microsoft' : lap ? 'Lenovo' : 'Dell', ports });
     }
@@ -241,7 +244,16 @@
       '<p>Camera name: <b>SNACK WATCH</b></p>', '<p>Location: break room, top of the fridge</p>', '<p>Live view: ON (pointing at the snack shelf)</p>',
       '<p>Cloud upload: ON, streaming 24/7 to cloud.meowcam.example</p>', '<p>Owner account: noodle.d@freemail.example</p>', '<p>Firmware: 1.2 (2021). An update is available!</p>', '</body></html>'] };
     if (h.kind === 'printer' && (port === 80 || port === 443)) return { type: 'text/html', server: 'InkPaw embedded httpd 3.1', body: ['<!DOCTYPE html>', '<html><head><title>InkPaw OfficeJet 9000</title></head>', '<body>',
-      '<h1>InkPaw OfficeJet 9000 (PRINTER-01)</h1>', '<p>Status: Ready</p>', '<p>Toner: 62%</p>', '<p>Tray 2: paper low</p>', '<p>Secure Print: ON</p>', '</body></html>'] };
+      '<h1>InkPaw OfficeJet 9000 (PRINTER-01)</h1>', '<p>Status: Ready</p>', '<p>Toner: 62%</p>', '<p>Tray 2: paper low</p>', '<p>Secure Print: ON</p>'].concat(w.kali.net.printerOpen ? ['<p class="warn">Admin password: NOT SET. Anyone can change these settings. <a href="/admin">Set one now</a></p>'] : [], ['</body></html>']) };
+    if (h.name === 'IT-PC-01' && port === 8080) {
+      const p = String(path || '/').replace(/\/+$/, '') || '/';
+      const list = (title, items) => ({ type: 'text/html; charset=utf-8', server: 'SimpleHTTP/0.6 Python/3.12.3', body: ['<!DOCTYPE HTML>', `<html><head><title>Directory listing for ${title}</title></head>`, '<body>', `<h1>Directory listing for ${title}</h1>`, '<hr>', '<ul>'].concat(items.map(i => `<li><a href="${i}">${i}</a></li>`), ['</ul>', '<hr>', '</body></html>']) });
+      if (p === '/') return list('/', ['backup/', 'menu-test/', 'index-old.html']);
+      if (p === '/backup') return list('/backup/', ['old-passwords.xlsx', 'router-config.txt']);
+      if (p === '/menu-test') return list('/menu-test/', ['spring-menu-draft.html']);
+      if (/^\/backup\/./.test(p)) return { status: '403 Forbidden', type: 'text/plain', server: 'Kiwi\'s training VM', body: ['Kiwi blocked this download. Hoo!', 'A security tester never opens or uses passwords they find. Write down where it is, and report it right away.'] };
+      return { status: '404 File not found', type: 'text/html', server: 'SimpleHTTP/0.6 Python/3.12.3', body: ['<p>Error code: 404</p>', '<p>Message: File not found.</p>'] };
+    }
     if (h.kind === 'router' && (port === 80 || port === 443)) return { type: 'text/html', server: 'lighttpd/1.4.76', body: ['<!DOCTYPE html>', '<html><head><title>Sprinkle Router</title></head>', '<body>', '<h1>Sprinkle Router</h1>', '<p>Please sign in to manage this router.</p>', '</body></html>'] };
     if (h.kind === 'dc' && port === 5985) return { status: '404 Not Found', type: 'text/html; charset=us-ascii', server: 'Microsoft-HTTPAPI/2.0', body: ['<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN">', '<HTML><HEAD><TITLE>Not Found</TITLE></HEAD>', '<BODY><h2>Not Found</h2></BODY></HTML>'] };
     if (h.kind === 'dc' && port === 21) return { ftp: true };
@@ -499,6 +511,9 @@
     date: ['date', 'The date and time.'], uptime: ['uptime', 'How long the VM has been on.'], history: ['history', 'Commands you typed before. Press Up to bring them back.'],
     clear: ['clear', 'Clears the screen (or press Ctrl+L).'], sudo: ['sudo COMMAND', 'Runs one command as root, the all-powerful admin. Use it only when you have to.'],
     apt: ['sudo apt update', 'Installs and updates software.'], which: ['which COMMAND', 'Where a command lives.'], man: ['man COMMAND', 'The manual for a command.'],
+    iwconfig: ['iwconfig', 'Shows wireless network cards (with Linux+, Kiwi lends you a USB Wi-Fi adapter: wlan0).'],
+    nmcli: ['nmcli dev wifi list', 'NetworkManager. dev wifi list shows every Wi-Fi network nearby, with signal, channel and security (needs the Wi-Fi adapter from Linux+).'],
+    iw: ['sudo iw dev wlan0 scan', 'Lists nearby Wi-Fi networks in detail: frequency, signal, channel and how they lock (needs the Wi-Fi adapter from Linux+).'],
     help: ['help', 'Lists the commands on this VM.'], exit: ['exit', 'Closes the terminal.'], chmod: ['chmod +x FILE', 'Changes who can read, write or run a file.'],
   };
   const GROUPS = [
@@ -506,6 +521,7 @@
     ['Searching and text', ['grep', 'wc', 'sort', 'uniq', 'cut', 'awk', 'echo', 'base64', 'strings']],
     ['Hashes (file fingerprints)', ['sha256sum', 'md5sum']],
     ['Network', ['ip', 'ping', 'nmap', 'curl', 'dig', 'nslookup', 'whois', 'tcpdump', 'ss']],
+    ['Wi-Fi (with Linux+)', ['iwconfig', 'nmcli', 'iw']],
     ['This computer', ['whoami', 'hostname', 'uname', 'date', 'ps', 'history', 'clear', 'sudo', 'man', 'exit']],
   ];
   const sleepMs = (sh, ms) => new Promise(res => { if (sh.o.fast || ms <= 0) return res(!sh.intr); const t0 = Date.now(); const tick = () => { if (sh.intr) return res(false); if (Date.now() - t0 >= ms) return res(true); setTimeout(tick, Math.min(60, ms)); }; tick(); });
@@ -1005,6 +1021,53 @@
     if (got) { const mn = Math.min(...times), mx = Math.max(...times), av = times.reduce((a, b) => a + b, 0) / times.length; io.out(`rtt min/avg/max/mdev = ${mn.toFixed(3)}/${av.toFixed(3)}/${mx.toFixed(3)}/${((mx - mn) / 2).toFixed(3)} ms`); }
     sh.intr = false;
     return got ? 0 : 1;
+  });
+  // ---- Wi-Fi (CompTIA Linux+ lends you Kiwi's USB Wi-Fi adapter, wlan0). Only listens: it lists networks, nothing else. ----
+  const hasWifi = () => !!(window.PERKS && window.PERKS('kaliwifi'));
+  const noWifi = (io, cmd) => { io.err(`${cmd}: no wireless interface found`); io.out([['(Kiwi: earn CompTIA Linux+ at Byte Mart and I\'ll lend you my USB Wi-Fi adapter. Hoo!)', 'k-dim']]); return 1; };
+  const bars = r => r >= -55 ? '\u2582\u2584\u2586\u2588' : r >= -67 ? '\u2582\u2584\u2586_' : r >= -75 ? '\u2582\u2584__' : '\u2582___';
+  const quality = r => Math.max(0, Math.min(100, 2 * (r + 100)));
+  const wifiList = (w, sh) => { const T = window.TOOLS; T.ensure(w); const l = T.wifiScan(w, 'kali', 'kali').filter(r => r.rssi != null); sh.changed(); return l.sort((a, b) => b.rssi - a.rssi); };
+  const freqOf = r => r.band === '5' ? 5000 + 5 * r.ch : 2407 + 5 * r.ch;
+  def('iwconfig', (sh, args, io) => {
+    if (!hasWifi()) { io.out('lo        no wireless extensions.'); io.out(''); io.out('eth0      no wireless extensions.'); return 0; }
+    ['lo        no wireless extensions.', '', 'eth0      no wireless extensions.', '', 'wlan0     IEEE 802.11  ESSID:off/any', '          Mode:Managed  Access Point: Not-Associated   Tx-Power=20 dBm', '          Retry short limit:7   RTS thr:off   Fragment thr:off', '          Power Management:off'].forEach(l => io.out(l));
+    io.out([['(wlan0 isn\'t connected to anything: Kiwi\'s adapter is here just to listen for networks.)', 'k-dim']]);
+    return 0;
+  });
+  def('nmcli', (sh, args, io) => {
+    const w = sh.w(), a = args.join(' ');
+    if (/^(d|dev|device)(\s+(s|status))?$/.test(a) || !a) {
+      io.out('DEVICE  TYPE      STATE         CONNECTION'); io.out('eth0    ethernet  connected     Wired connection 1');
+      io.out(hasWifi() ? 'wlan0   wifi      disconnected  --' : 'lo      loopback  connected     lo'); return 0;
+    }
+    if (/^(d|dev|device)\s+wifi(\s+(l|list))?(\s+--rescan\s+yes)?$/.test(a)) {
+      if (!hasWifi()) { io.err('Error: No Wi-Fi device found.'); io.out([['(Kiwi: earn CompTIA Linux+ at Byte Mart and I\'ll lend you my USB Wi-Fi adapter. Hoo!)', 'k-dim']]); return 10; }
+      io.out('IN-USE  BSSID              SSID               MODE   CHAN  RATE        SIGNAL  BARS  SECURITY');
+      for (const r of wifiList(w, sh)) {
+        const sec = r.sec === 'Open' ? '--' : r.sec.replace('-Personal', '').replace('-Enterprise', ' 802.1X');
+        const line = `        ${r.mac.padEnd(17)}  ${(r.ssid || '--').padEnd(17)}  Infra  ${String(r.ch).padEnd(4)}  ${r.band === '5' ? '540 Mbit/s ' : '130 Mbit/s '}  ${String(quality(r.rssi)).padEnd(6)}  ${bars(r.rssi)}  ${sec}`;
+        io.out(r.sec === 'Open' ? [[line, 'k-err']] : line);
+      }
+      return 0;
+    }
+    io.err(`Error: argument '${args[args.length - 1] || ''}' not understood. Try: nmcli dev wifi list`); return 2;
+  });
+  def('iw', (sh, args, io) => {
+    const w = sh.w(), a = args.join(' ');
+    if (!hasWifi()) return noWifi(io, 'iw');
+    if (a === 'dev') { io.out('phy#0'); io.out('\tInterface wlan0'); io.out('\t\tifindex 3'); io.out('\t\ttype managed'); io.out('\t\ttxpower 20.00 dBm'); return 0; }
+    if (/^dev wlan0 scan/.test(a)) {
+      if (!sh.root) { io.err('command failed: Operation not permitted (-1)'); io.out([['(Scanning needs root. Try: sudo iw dev wlan0 scan)', 'k-dim']]); return 255; }
+      for (const r of wifiList(w, sh)) {
+        io.out(`BSS ${lc(r.mac)}(on wlan0)`); io.out(`\tfreq: ${freqOf(r)}`); io.out(`\tsignal: ${r.rssi.toFixed(2)} dBm`); io.out(`\tSSID: ${r.ssid}`);
+        io.out(`\tDS Parameter set: channel ${r.ch}`);
+        if (r.sec === 'Open') io.out([['\t(no RSN or WPA information: this network is OPEN, no password)', 'k-err']]);
+        else { io.out('\tRSN:\t * Version: 1'); io.out(`\t\t * Authentication suites: ${/Enterprise/.test(r.sec) ? 'IEEE 802.1X' : /WPA3/.test(r.sec) ? 'SAE' : 'PSK'}`); }
+      }
+      return 0;
+    }
+    io.err('Usage: iw dev | sudo iw dev wlan0 scan'); return 1;
   });
   const OUT_OF_SCOPE = 'Only scan networks you own or have written permission to test. Scanning other people\'s systems without permission can be against the law. (Kiwi set this VM to refuse.)';
   def('nmap', async (sh, args, io) => {

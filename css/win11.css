@@ -112,6 +112,7 @@
 .w11-pill { padding: 2px 9px; font-size: 12px; background: rgba(255, 255, 255, .8); border: 1px solid rgba(0, 0, 0, .07); border-radius: 4px; }
 .w11-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px 0; }
 .w11-grid button { height: 84px; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 4px !important; }
+.w11-grid button[hidden] { display: none !important; }
 .w11-grid button i { width: 32px; height: 32px; }
 .w11-grid button i svg { width: 32px; height: 32px; }
 .w11-grid button span { font-size: 12px; line-height: 16px; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

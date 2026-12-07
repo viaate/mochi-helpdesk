@@ -1,0 +1,188 @@
+/* nettools.css: the Wi-Fi Analyzer (apps/wifi.js, .wa-) and the Vulnerability Scanner (apps/vuln.js, .vs-). Every selector starts with .win11 */
+.win11 .wa, .win11 .vs {
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; outline: none;
+  background: #f5f6f8; color: #1b1b1f; font: 400 13px/19px 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif;
+}
+.win11 .wa [hidden], .win11 .vs [hidden] { display: none !important; }
+.win11 .wa svg, .win11 .vs svg { display: block; }
+.win11 .wa h2, .win11 .wa h3, .win11 .vs h2, .win11 .vs h3, .win11 .vs h4 { margin: 0; font-family: 'Segoe UI', 'Segoe UI Variable Display', system-ui, sans-serif; letter-spacing: 0; color: inherit; }
+.win11 .wa-dim, .win11 .vs-dim { color: #616169; }
+.win11 .wa-dim.small, .win11 .vs-dim.small { font-size: 12px; }
+.win11 .wa-mono, .win11 .vs-mono { font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; font-size: 12px; }
+.win11 .wa a, .win11 .vs a { color: #0f6cbd; }
+
+/* shared: lock splash */
+.win11 .wa-lock, .win11 .vs-lock { position: absolute; inset: 0; display: grid; place-items: center; background: #eef0f4; padding: 24px; }
+.win11 .wa-lock[hidden], .win11 .vs-lock[hidden] { display: none !important; }
+.win11 .wa-lockcard, .win11 .vs-lockcard { max-width: 420px; padding: 28px 30px; background: #fff; border: 1px solid #e1e3e8; border-radius: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .06); }
+.win11 .wa-lockcard svg, .win11 .vs-lockcard svg { width: 64px; height: 64px; margin: 0 auto 12px; filter: grayscale(.6); opacity: .75; }
+.win11 .wa-lockcard h2, .win11 .vs-lockcard h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin-bottom: 8px; }
+.win11 .wa-lockcard p, .win11 .vs-lockcard p { margin: 6px 0; }
+
+/* shared: tables */
+.win11 .wa-tblwrap, .win11 .vs-tblwrap { overflow: auto; background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; }
+.win11 .wa-tbl, .win11 .vs-tbl { width: 100%; border-collapse: collapse; }
+.win11 .wa-tbl th, .win11 .vs-tbl th { position: sticky; top: 0; z-index: 1; background: #fafbfc; text-align: left; font-weight: 600; font-size: 12px; color: #4a4a52; padding: 7px 10px; border-bottom: 1px solid #e1e3e8; white-space: nowrap; }
+.win11 .wa-tbl td, .win11 .vs-tbl td { padding: 6px 10px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+.win11 .wa-tbl tbody tr[data-id], .win11 .vs-tbl tbody tr[data-f], .win11 .vs-tbl tbody tr[data-scan] { cursor: pointer; }
+.win11 .wa-tbl tbody tr[data-id]:hover, .win11 .vs-tbl tbody tr[data-f]:hover, .win11 .vs-tbl tbody tr[data-scan]:hover { background: #f3f6fb; }
+.win11 .wa-tbl tr.sel, .win11 .vs-tbl tr.sel { background: #e5f0fb !important; }
+.win11 .wa-hint { margin: 10px 2px 0; color: #616169; }
+
+/* ================= Wi-Fi Analyzer ================= */
+.win11 .wa-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #e1e3e8; flex-wrap: wrap; }
+.win11 .wa-logo svg { width: 30px; height: 30px; }
+.win11 .wa-ttl { display: flex; flex-direction: column; line-height: 17px; margin-right: auto; }
+.win11 .wa-ttl b { font-size: 15px; font-weight: 600; }
+.win11 .wa-ttl small { color: #616169; font-size: 12px; }
+.win11 .wa-from { display: flex; align-items: center; gap: 6px; color: #4a4a52; }
+.win11 .wa-sel, .win11 .wa select { height: 28px; padding: 0 6px; border: 1px solid #c8cbd2; border-radius: 4px; background: #fff; font: inherit; color: inherit; }
+.win11 .wa select:disabled { opacity: .5; }
+.win11 .wa-band { display: inline-flex; border: 1px solid #c8cbd2; border-radius: 5px; overflow: hidden; }
+.win11 .wa .wa-band button { height: 26px; padding: 0 10px; border-radius: 0; color: #3b3b42; }
+.win11 .wa .wa-band button + button { border-left: 1px solid #c8cbd2; }
+.win11 .wa .wa-band button.on { background: #0f6cbd; color: #fff; }
+.win11 .wa .wa-scan { min-width: 120px; height: 30px; padding: 0 14px; border-radius: 5px; background: #0f6cbd; color: #fff; font-weight: 600; }
+.win11 .wa .wa-scan:hover:not(:disabled) { background: #115ea3; }
+.win11 .wa .wa-scan:disabled { background: #6b9fd1; }
+.win11 .wa-alert { flex: none; margin: 10px 14px 0; padding: 9px 12px; border-radius: 6px; background: #fde7e9; border: 1px solid #f1b5bb; color: #7a1d24; }
+.win11 .wa-tabs { flex: none; display: flex; gap: 2px; padding: 8px 14px 0; border-bottom: 1px solid #e1e3e8; }
+.win11 .wa .wa-tabs button { height: 32px; padding: 0 14px; border-radius: 6px 6px 0 0; color: #4a4a52; }
+.win11 .wa .wa-tabs button:hover { background: #eceef2; }
+.win11 .wa .wa-tabs button.on { color: #0f6cbd; font-weight: 600; box-shadow: inset 0 -2px 0 #0f6cbd; }
+.win11 .wa-main { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; }
+.win11 .wa-foot { flex: none; padding: 5px 14px; border-top: 1px solid #e1e3e8; background: #fff; color: #616169; font-size: 12px; }
+.win11 .wa-empty { max-width: 460px; margin: 40px auto; text-align: center; }
+.win11 .wa-empty p { margin: 8px 0; }
+.win11 .wa-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 15px; vertical-align: -2px; margin-right: 6px; }
+.win11 .wa-bars i { width: 4px; background: #d5d8de; border-radius: 1px; }
+.win11 .wa-bars i.on { background: #2f8f4e; }
+.win11 .wa-db { font-variant-numeric: tabular-nums; color: #3b3b42; }
+.win11 .wa-ssid b { font-weight: 600; }
+.win11 .wa-ssid small { color: #77777f; }
+.win11 .wa-lk { display: inline-block; width: 12px; height: 12px; margin-right: 5px; color: #77777f; vertical-align: -1px; }
+.win11 .wa-lk svg { width: 12px; height: 12px; }
+.win11 .wa-open { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 3px; background: #fde7e9; color: #a4262c; font-size: 11px; font-weight: 700; line-height: 16px; }
+.win11 .wa-tbl tr.self td { color: #616169; }
+.win11 .wa-nets td { white-space: nowrap; }
+.win11 .wa-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; line-height: 17px; white-space: nowrap; }
+.win11 .wa-pill.ours { background: #fbe3ee; color: #9c2a5f; }
+.win11 .wa-pill.friendly { background: #e4ecf5; color: #36557a; }
+.win11 .wa-pill.uncl { background: #fff1e0; color: #8a4200; }
+.win11 .wa-pill.rogue { background: #fde7e9; color: #a4262c; }
+.win11 .wa-pill.st-good { background: #e3f3e7; color: #1e6b34; }
+.win11 .wa-pill.st-busy { background: #fff4ce; color: #7a5a00; }
+.win11 .wa-pill.st-interference { background: #fde7e9; color: #a4262c; }
+.win11 .wa-det { margin-top: 12px; padding: 12px 14px; background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; }
+.win11 .wa-det h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.win11 .wa-det dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 18px; margin: 0 0 10px; }
+.win11 .wa-det dt { font-size: 11.5px; color: #77777f; }
+.win11 .wa-det dd { margin: 0; }
+.win11 .wa-det p { margin: 6px 0 0; }
+.win11 .wa-bad { color: #a4262c; }
+.win11 .wa-cls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.win11 .wa .wa-cls button { height: 28px; padding: 0 12px; border: 1px solid #c8cbd2; border-radius: 5px; background: #fff; }
+.win11 .wa .wa-cls button:hover { background: #f3f4f6; }
+.win11 .wa .wa-cls button.on { border-color: #0f6cbd; background: #e5f0fb; color: #0f4c8a; font-weight: 600; }
+.win11 .wa .wa-cls button[data-cls="rogue"].on { border-color: #c4314b; background: #fde7e9; color: #8a1c2b; }
+.win11 .wa-graph { background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; padding: 8px; }
+.win11 .wa-graph svg { width: 100%; height: auto; font: 11px 'Segoe UI', system-ui, sans-serif; }
+.win11 .wa-graph text { font-weight: 600; }
+.win11 .wa-graph .wa-ax { fill: #8a8a92; font-weight: 400; }
+.win11 .wa-graph .wa-ax.strong { fill: #1b1b1f; font-weight: 700; }
+.win11 .wa-graph .wa-here { fill: #0f6cbd; font-weight: 600; }
+.win11 .wa-legend { display: flex; gap: 16px; margin: 8px 2px 0; color: #4a4a52; }
+.win11 .wa-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+.win11 .wa-aps td { white-space: nowrap; }
+.win11 .wa-5 label { margin-right: 6px; }
+.win11 .wa-5 input { vertical-align: -2px; }
+.win11 .wa-air { display: inline-block; width: 60px; height: 6px; margin-right: 6px; border-radius: 3px; background: #e6e8ec; overflow: hidden; vertical-align: middle; }
+.win11 .wa-air i { display: block; height: 100%; background: #2f8f4e; }
+.win11 .wa-air i.mid { background: #d29200; }
+.win11 .wa-air i.hi { background: #c4314b; }
+.win11 .wa-tbl tr.wa-why td { padding-top: 0; color: #616169; font-size: 12px; white-space: normal; }
+.win11 .wa-card { padding: 14px 16px; margin-bottom: 12px; background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; }
+.win11 .wa-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.win11 .wa-card .wa-tbl { border: 1px solid #eef0f3; }
+.win11 .wa-card p { margin: 8px 0 0; }
+.win11 .wa-tog { display: flex; gap: 8px; align-items: flex-start; }
+.win11 .wa-tog input { margin-top: 3px; }
+
+/* ================= Vulnerability Scanner ================= */
+.win11 .vs-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #23264f; color: #fff; }
+.win11 .vs-logo svg { width: 30px; height: 30px; }
+.win11 .vs-ttl { display: flex; flex-direction: column; line-height: 17px; }
+.win11 .vs-ttl b { font-size: 15px; font-weight: 600; }
+.win11 .vs-ttl small { color: #bfc3ea; font-size: 12px; }
+.win11 .vs-sp { flex: 1; }
+.win11 .vs-lic { font-size: 12px; color: #bfc3ea; }
+.win11 .vs-body { flex: 1; min-height: 0; display: flex; }
+.win11 .vs-nav { flex: none; width: 168px; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: #eceef5; border-right: 1px solid #dde0ea; }
+.win11 .vs .vs-nav button { height: 34px; padding: 0 12px; text-align: left; border-radius: 5px; color: #2b2d45; }
+.win11 .vs .vs-nav button:hover { background: #dfe2ee; }
+.win11 .vs .vs-nav button.on { background: #fff; color: #23264f; font-weight: 600; box-shadow: inset 3px 0 0 #5b5fc7; }
+.win11 .vs-main { flex: 1; min-width: 0; overflow: auto; padding: 16px 18px; }
+.win11 .vs-main > h2 { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+.win11 .vs-main > p { margin: 8px 2px 0; }
+.win11 .vs-card { max-width: 720px; padding: 16px 18px; margin-bottom: 12px; background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; }
+.win11 .vs-card h2 { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+.win11 .vs-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.win11 .vs-card p { margin: 6px 0 0; }
+.win11 .vs-lbl { display: block; font-weight: 600; margin-bottom: 4px; }
+.win11 .vs-in { width: 100%; height: 32px; padding: 0 10px; border: 1px solid #c8cbd2; border-radius: 5px; font: 13px 'Cascadia Mono', Consolas, monospace; color: inherit; background: #fff; }
+.win11 .vs-in:focus { outline: none; border-color: #5b5fc7; box-shadow: 0 0 0 1px #5b5fc7; }
+.win11 .vs-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px !important; color: #616169; font-size: 12px; }
+.win11 .vs .vs-chips button { height: 22px; padding: 0 8px; border-radius: 11px; background: #eceef5; color: #2b2d45; font: 12px 'Cascadia Mono', Consolas, monospace; }
+.win11 .vs .vs-chips button:hover { background: #dfe2ee; }
+.win11 .vs-chk { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #e1e3e8; border-radius: 6px; }
+.win11 .vs-chk input { margin-top: 3px; flex: none; }
+.win11 .vs-chk small { color: #616169; }
+.win11 .vs-chk.off { background: #f7f7f9; color: #77777f; }
+.win11 .vs-need { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #fff1e0; color: #8a4200; font-style: normal; font-size: 11.5px; font-weight: 600; }
+.win11 .vs-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.win11 .vs .vs-go { min-height: 32px; padding: 6px 16px; border-radius: 5px; background: #5b5fc7; color: #fff; font-weight: 600; line-height: 18px; text-align: center; }
+.win11 .vs .vs-go:hover { background: #4f52b2; }
+.win11 .vs .vs-btn { height: 30px; padding: 0 12px; border: 1px solid #c8cbd2; border-radius: 5px; background: #fff; }
+.win11 .vs .vs-btn:hover { background: #f3f4f6; }
+.win11 .vs-err { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #fde7e9; border: 1px solid #f1b5bb; color: #7a1d24; }
+.win11 .vs-err p { margin: 4px 0 0; }
+.win11 .vs-err code, .win11 .vs code { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; background: rgba(0, 0, 0, .05); padding: 0 4px; border-radius: 3px; }
+.win11 .vs-prog { height: 10px; border-radius: 5px; background: #e6e8ef; overflow: hidden; margin: 6px 0 10px; }
+.win11 .vs-prog i { display: block; height: 100%; background: linear-gradient(90deg, #5b5fc7, #8a8de0); transition: width .3s; }
+.win11 .vs-phase { font-weight: 600; }
+.win11 .vs-empty { margin: 50px auto; text-align: center; }
+.win11 .vs-empty p { margin-bottom: 12px; }
+.win11 .vs-rhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.win11 .vs-rhead h2 { font-size: 17px; font-weight: 600; }
+.win11 .vs-rhead p { margin: 2px 0 0; }
+.win11 .vs-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.win11 .vs-tile { padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid #e1e3e8; border-top: 4px solid var(--sc); }
+.win11 .vs-tile b { display: block; font-size: 22px; line-height: 28px; font-weight: 700; color: var(--sc); }
+.win11 .vs-tile span { font-size: 12px; color: #4a4a52; }
+.win11 .vs .crit { --sc: #a4262c; } .win11 .vs .high { --sc: #d84f1c; } .win11 .vs .med { --sc: #b98900; } .win11 .vs .low { --sc: #2a7ab8; } .win11 .vs .info { --sc: #77777f; }
+.win11 .vs-sev { display: inline-block; min-width: 58px; padding: 1px 7px; border-radius: 4px; background: var(--sc); color: #fff; font-size: 11.5px; font-weight: 600; line-height: 17px; text-align: center; }
+.win11 .vs-mini { white-space: nowrap; }
+.win11 .vs-mini .vs-sev { min-width: 26px; margin-right: 3px; }
+.win11 .vs-num { font-variant-numeric: tabular-nums; }
+.win11 .vs-new { display: inline-block; padding: 0 6px; border-radius: 9px; background: #fff1e0; color: #8a4200; font-size: 11px; font-weight: 700; line-height: 16px; }
+.win11 .vs-fixed { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #e3f3e7; border: 1px solid #b7dfc2; color: #1e4d2b; }
+.win11 .vs-fixed ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.win11 .vs-fixed li { margin: 3px 0; }
+.win11 .vs-split { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.win11 .vs-split > .vs-tblwrap { flex: 999 1 420px; min-width: 0; }
+.win11 .vs-split > .vs-det { flex: 1 1 280px; min-width: 0; }
+.win11 .vs-det { padding: 12px 14px; background: #fff; border: 1px solid #e1e3e8; border-radius: 8px; }
+.win11 .vs-det.vs-dim p { margin: 0 0 8px; }
+.win11 .vs-det h3 { font-size: 14px; font-weight: 600; line-height: 20px; margin-bottom: 8px; }
+.win11 .vs-det h3 .vs-sev { margin-right: 6px; vertical-align: 1px; }
+.win11 .vs-det h4 { font-size: 12.5px; font-weight: 600; margin: 10px 0 2px; color: #2b2d45; }
+.win11 .vs-det p { margin: 0; }
+.win11 .vs-det dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+.win11 .vs-det dt { color: #77777f; font-size: 12px; }
+.win11 .vs-det dd { margin: 0; word-break: break-word; }
+.win11 .vs-det .vs-go { margin-top: 12px; }
+.win11 .vs-warn { margin-top: 10px !important; padding: 6px 10px; border-radius: 6px; background: #fde7e9; color: #7a1d24; font-weight: 600; }
+.win11 .vs-roe ol { margin: 10px 0 0; padding-left: 22px; }
+.win11 .vs-roe li { margin: 6px 0; }
+.win11 .vs-sign { margin-top: 14px !important; padding-top: 10px; border-top: 1px dashed #d5d8e0; color: #4a4a52; }
+
