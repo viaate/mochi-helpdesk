@@ -991,7 +991,8 @@
       const wk = ctx.walk || { found: [], wrong: 0, hints: 0 };
       const items = t.spots.map(s => ({ ok: wk.found.includes(s.id), label: s.opts.find(o => o.ok).label, fail: `Something risky in the ${s.area} is still out there.` }));
       const fixed = items.every(i => i.ok);
-      return { fixed, items, verified: fixed && !wk.wrong, tidy: fixed && !wk.hints, extraNames: [], notes, labels: [`Found all ${t.spots.length}`, 'No wrong calls', 'No hints'] };
+      // Each hint costs a star: the first one "No hints", the second one "Careful eye". Finding them all always keeps the first star.
+      return { fixed, items, verified: fixed && !wk.wrong && (wk.hints || 0) < 2, tidy: fixed && !wk.hints, extraNames: [], notes, labels: [`Found all ${t.spots.length}`, 'Careful eye', 'No hints'] };
     }
     if (t.kind === 'call') {
       const c = ctx.call || {};

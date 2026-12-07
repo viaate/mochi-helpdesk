@@ -214,7 +214,7 @@
       if (kind === 'call') text = S.phase === 'todo' ? 'The IT phone is ringing! It\'s right next to your desk.' : 'Look it up on your computer, then pick up the phone again.';
       else if (S.phase === 'todo') { const n = NPCS.find(n => n.id === t.npc); text = `Talk to ${n.name} in ${n.where}`; }
       else if (kind === 'pc') text = `Ticket #${t.num}: fix ${t.machine}, ${t.where}`;
-      else if (kind === 'walk') { const f = S.walk ? S.walk.found.length : 0, n = t.spots.length; text = f >= n ? `All ${n} risks fixed! Go tell Kiwi in the IT room.` : `Security walk: ${f} of ${n} risks fixed. Look closely everywhere!`; }
+      else if (kind === 'walk') { const f = S.walk ? S.walk.found.length : 0, n = t.spots.length; text = f >= n ? `All ${n} risks fixed! Go tell Kiwi in the IT room.` : S.walk && S.walk.arrow ? `Security walk: ${f} of ${n} fixed. Follow the pink arrow!` : `Security walk: ${f} of ${n} risks fixed. Stuck? Press Guide (L) for a hint.`; }
       else text = `Ticket #${t.num}: fix it at your computer in the IT room`;
     } else if (!S.final) { ch = 'All tickets done!'; text = 'Kiwi wants to see you in the IT room'; }
     else { ch = 'Free play'; text = 'Start a shift from the menu (Esc) for bonus tickets, or practice at your desk.'; }
@@ -242,6 +242,11 @@
     W.sparkle = callWaiting ? { x: 25.5, y: 5 } : active && kind === 'dc' ? { x: 24, y: 5 } : active && kind === 'pc' ? PCS[t.machine].spark : null;
     W.glowPc = active && kind === 'dc' ? true : active && kind === 'pc' ? { id: PCS[t.machine].furn, item: PCS[t.machine].item } : false;
     W.ringing = kind === 'call' && S.phase === 'todo';
+    // The pink arrow over your head: a security walk hint (or, with the on-call pager, wherever the ticket needs you).
+    let ptr = null;
+    if (walkOn() && S.walk.arrow) { const s = t.spots.find(x => x.id === S.walk.arrow && !S.walk.found.includes(x.id)); if (s) ptr = { x: s.prop.x, y: s.prop.y }; }
+    else if (window.MOCHI_PAGER) ptr = window.MOCHI_PAGER(t, kind);
+    W.pointer = ptr;
   }
   // the phone rings a little tune every few seconds until you answer
   setInterval(() => { if (S && W.ringing && !blocking()) [880, 988, 880, 988].forEach((f, i) => beep(f, 0.07, 'triangle', 0.035, i * 0.11)); }, 2600);
@@ -330,7 +335,7 @@
     if (!f) return;
     if (f.npc) return talk(f.npc);
     if (f.prop) {
-      if (f.prop.id === 'postcard') return say(['A postcard from Waffles: "The seaside is waffley nice! Come visit. Quack!"']);
+      if (f.prop.id === 'postcard') return say(['A postcard from Waffles: "The seaside is waffley nice! Come visit. Quack!"'].concat(walkOn() ? ['(Just a postcard. It\'s not a security risk. Keep looking!)'] : []));
       if (f.prop.id === 'gate') return say(['The SOC: the Security Operations Center. A sign on the rope says "Authorized staff only ♡". (It opens in chapter 7.)']);
       if (String(f.prop.id).startsWith('spot:')) return walkSpot(cur().spots.find(s => 'spot:' + s.id === f.prop.id));
     }
@@ -397,7 +402,7 @@
     const t = cur(); if (!s || !walkOn()) return;
     say([{ who: '', text: s.text, choices: shuffled(s.opts, t.num + s.id.length).map(o => ({ label: o.label, then: () => {
       if (!o.ok) { S.walk.wrong++; SFX.bad(); save(); return say([{ who: 'Kiwi (on the walkie-talkie)', text: o.why }], () => walkSpot(s)); }
-      S.walk.found.push(s.id); SFX.ok(); save(true); hud();
+      S.walk.found.push(s.id); if (S.walk.arrow === s.id) S.walk.arrow = null; SFX.ok(); save(true); hud();
       const n = S.walk.found.length, tot = t.spots.length;
       say([{ who: '', text: o.done }], () => toast(n >= tot ? `All ${tot} fixed! Go tell Kiwi.` : `Security walk: ${n} of ${tot} fixed`));
     } })) }]);
@@ -407,8 +412,23 @@
     if (S.phase === 'todo') return say(t.intro.map(x => ({ who, text: x })), () => takeTicket(t));
     const left = t.spots.filter(s => !S.walk.found.includes(s.id));
     if (!left.length) return say([{ who, text: 'Back already? Let me check my list...' }], () => worldResult(t, TK.grade(t, S.world, { start: S.start, walk: S.walk })));
-    say([{ who, text: `${S.walk.found.length} of ${t.spots.length} so far. Hoo! Want a hint? (Costs the "no hints" star.)`, choices: [
-      { label: 'Yes, a hint please', then: () => { S.walk.hints++; save(); say([{ who, text: `Try the ${left[0].area}. Look at things people leave lying around.` }]); } },
+    say([{ who, text: `${S.walk.found.length} of ${t.spots.length} so far. Hoo!` }], () => walkHint(who));
+  }
+  // A hint points a pink arrow at the closest risk you haven't found. Each hint costs a star (you always keep "Found all").
+  function walkHint(who) {
+    const t = cur(); if (!walkOn()) return;
+    const left = t.spots.filter(s => !S.walk.found.includes(s.id));
+    if (!left.length) return say([{ who, text: 'You found them all! Come tell me in the IT room.' }]);
+    if (S.walk.arrow && left.some(s => s.id === S.walk.arrow)) return say([{ who, text: 'Follow the pink arrow over your head. It points right at the next one!' }]);
+    const h = S.walk.hints || 0;
+    const cost = h === 0 ? 'It costs the "No hints" star.' : h === 1 ? 'Another hint costs the "Careful eye" star too.' : 'Hints are free now. You always keep your "Found all" star.';
+    say([{ who, text: `Want a hint? A pink arrow will point at the closest one you haven't found. ${cost}`, choices: [
+      { label: 'Yes, show me the arrow', then: () => {
+        const p = W.player, d = s => Math.hypot(s.prop.x - p.tx, s.prop.y - p.ty);
+        const s = left.slice().sort((a, b) => d(a) - d(b))[0];
+        S.walk.hints = h + 1; S.walk.arrow = s.id; save(true); hud(); SFX.ok();
+        say([{ who, text: `Follow the pink arrow! It points at something risky in the ${s.area}. Walk up to it and press Space.` }]);
+      } },
       { label: 'No, I\'ll keep looking' }] }]);
   }
 
@@ -453,7 +473,7 @@
   // DC01 is the server in the IT room. Each coworker PC you sit at (BAKERY-PC-01...) gets its own desktop and apps.
   const CON = { open: false, mode: null, t: null, machine: 'DC01', desks: {}, appIds: {}, desk: null, aduc: null, ps: null, practice: null, busy: false, pending: null,
     hist: [], hi: 0, psFresh: true, inst: {}, wikiEls: {}, lastInput: null, ans: null };
-  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; return w && !w.sec ? SEC.ensure(w) : w; };
+  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; return w ? SEC.ensure(w) : w; };
   const conStart = () => CON.mode === 'practice' ? CON.practice.start : S.start;
   // Redraw every open app on this PC (after PowerShell or another app changed something).
   function renderApps(except) {
@@ -469,15 +489,12 @@
   }
   const onChanged = () => { if (CON.mode !== 'practice') save(); };
   const ADMIN_PROMPT = 'PS C:\\Users\\Administrator> ';
-  const DC_EXTRA = ['portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'explorer'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
-  // New tools appear on DC01's desktop as the story reaches them. (Start search always finds them, like on a real server.)
-  const UNLOCK = { portal: 't16', eventvwr: 't19', wf: 't19', gpmc: 't22', gpme: 't22', explorer: 't25' };
-  const reach = () => S.final ? TK.LIST.length : Math.max(S.ti, CON.t ? TK.LIST.indexOf(CON.t) : 0);
-  const unlocked = id => !UNLOCK[id] || reach() >= TK.idx(UNLOCK[id]);
+  // Every tool is on DC01's desktop from the start, like a real server. Coworker PCs get the PC tools.
+  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
   const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
   function extraApp(id, machine) {
     const x = window.APPS_EXTRA[id], key = machine + '|' + id;
-    return { id, title: x.title, short: x.short, icon: x.icon, size: x.size || [0.8, 0.8], kind: x.kind || 'App', keywords: x.keywords || [], desktop: machine !== 'DC01' ? !x.hidden : x.desktop !== false, hidden: !!x.hidden, searchable: x.searchable,
+    return { id, title: x.title, short: x.short, icon: x.icon, size: x.size || [0.8, 0.8], kind: x.kind || 'App', keywords: x.keywords || [], desktop: !x.hidden, hidden: !!x.hidden, searchable: x.searchable,
       mount: (el, d) => {
         CON.inst[key] = x.mount(el, { world: conWorld, changed: () => { onChanged(); renderApps(id); }, layer: d.layer, popup: box => d.own(id, box), close: () => d.close(id),
           open: (a, arg) => d.open(a, arg), help: page => d.open('wiki', page || 'tools'), machine, pc: () => conWorld().pcs[machine], toast });
@@ -528,12 +545,10 @@
     $('#console .bezel .brand').textContent = `mochi\u2661book \u00b7 ${machine}`;
   }
   function syncUnlocks() {
-    const d = CON.desks.DC01; if (!d) return;
-    for (const id of DC_EXTRA) d.root.querySelectorAll(`.w11-dicon[data-app="${id}"], .w11-grid [data-app="${id}"]`).forEach(el => { el.hidden = !unlocked(id); });
-    if (CON.machine !== 'DC01') return;
+    const d = CON.desks.DC01; if (!d || CON.machine !== 'DC01') return;
     const seen = S.seenApps || (S.seenApps = []);
-    const fresh = DC_EXTRA.filter(id => hasApp(id) && unlocked(id) && !window.APPS_EXTRA[id].hidden && !seen.includes(id));
-    if (fresh.length && CON.mode !== 'sandbox') {
+    const fresh = DC_EXTRA.filter(id => hasApp(id) && !window.APPS_EXTRA[id].hidden && !seen.includes(id));
+    if (fresh.length && (seen.length || S.ti > 0)) {
       seen.push(...fresh); save();
       setTimeout(() => toast(`New on your desktop: ${fresh.map(id => window.APPS_EXTRA[id].short || window.APPS_EXTRA[id].title).join(', ')}`), 500);
     } else if (fresh.length) seen.push(...fresh);
@@ -694,7 +709,7 @@
   function starTips(t, r) {
     if (!r.fixed) return r.notes;
     const k = kindOf(t), tips = [];
-    if (!r.verified) tips.push(k === 'walk' ? 'No "No wrong calls" star: some choices were risky. Kiwi explained why!'
+    if (!r.verified) tips.push(k === 'walk' ? (S.walk && S.walk.wrong ? 'No "Careful eye" star: some choices were risky. Kiwi explained why!' : 'No "Careful eye" star: you used 2 hints (each hint costs a star).')
       : k === 'call' ? (t.verifyRead ? 'No "Looked up the real number" star: find the number in AD Users and Computers before you call back.' : 'No "Right first step" star: in an emergency, the very first step matters most.')
         : 'No "Checked your work" star: after your last change, press Check my work on the sticky note (or look again yourself).');
     if (!r.tidy) tips.push(k === 'walk' ? 'No "No hints" star: you asked Kiwi for a hint.' : k === 'call' ? 'No "No wrong answers" star: one of your answers was risky.'
@@ -1347,6 +1362,11 @@
   $('#guide-btn').addEventListener('click', () => { if (!blocking()) openGuide(); });
   function openGuide() {
     const t = cur();
+    if (t && S.phase === 'active' && walkOn() && S.walk.found.length < t.spots.length) {
+      SFX.open();
+      return say([{ who: 'Kiwi (walkie-talkie)', text: `Hoo? ${S.walk.found.length} of ${t.spots.length} found. What do you need?`, choices: [
+        { label: 'A hint, please', then: () => walkHint('Kiwi (walkie-talkie)') }, { label: 'Show me the guide', then: () => showLesson(t) }, { label: 'Never mind' }] }]);
+    }
     if (t && S.phase === 'active') { SFX.open(); showLesson(t); }
     else openMenu(0);
   }

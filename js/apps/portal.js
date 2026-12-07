@@ -1188,7 +1188,7 @@
   window.APPS_EXTRA.portal = {
     title: 'Mochi Security Center',
     short: 'Security Center',
-    icon: '<svg viewBox="0 0 32 32"><defs><linearGradient id="mscShieldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4cc2ff"/><stop offset="1" stop-color="#0f5fc4"/></linearGradient></defs><path d="M16 2.6c3.9 2.7 7.7 3.9 11.6 4V15c0 7-4.6 11.7-11.6 14.4C9 26.7 4.4 22 4.4 15V6.6c3.9-.1 7.7-1.3 11.6-4z" fill="url(#mscShieldG)"/><path d="M16 2.6v26.8C9 26.7 4.4 22 4.4 15V6.6c3.9-.1 7.7-1.3 11.6-4z" fill="#fff" opacity=".16"/><path d="M11 16.2l3.4 3.4 6.8-7.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    icon: '<svg viewBox="0 0 32 32"><path d="M16 2.6c3.9 2.7 7.7 3.9 11.6 4V15c0 7-4.6 11.7-11.6 14.4C9 26.7 4.4 22 4.4 15V6.6c3.9-.1 7.7-1.3 11.6-4z" fill="#1a73d9"/><path d="M16 2.6c3.9 2.7 7.7 3.9 11.6 4V15c0 7-4.6 11.7-11.6 14.4z" fill="#0f5fc4"/><path d="M16 2.6v26.8C9 26.7 4.4 22 4.4 15V6.6c3.9-.1 7.7-1.3 11.6-4z" fill="#4cc2ff" opacity=".55"/><path d="M11 16.2l3.4 3.4 6.8-7.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     size: [0.86, 0.88],
     kind: 'Website',
     keywords: ['security center', 'mochi security center', 'defender', 'microsoft defender', 'defender xdr', 'security.mochi.local', 'email', 'phishing', 'phish', 'portal', 'explorer', 'threat explorer', 'devices', 'isolate', 'alerts', 'submissions', 'reported', 'block list', 'tenant allow/block', 'exchange admin center', 'eac', 'mailboxes', 'inbox rules', 'message trace'],

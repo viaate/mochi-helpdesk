@@ -328,7 +328,33 @@
     for (const it of list) it.draw();
     for (const n of W.npcs) if (n.visible && n.bubble) bubble(g, n.x * T, n.y * T, n.bubble);
     if (W.sparkle) sparkle(g, W.sparkle.x * T + 16, W.sparkle.y * T - 18);
+    if (W.pointer && W.player && !W.attract) pointer(g, W.pointer);
     g.restore();
+  }
+  // A pink arrow that circles your head and points at a tile. Close up, it bounces over the thing itself.
+  function pointer(g, to) {
+    const p = W.player, cx = p.x + 8, cy = p.y - 4, tx = to.x * T + 8, ty = to.y * T + 4;
+    const dx = tx - cx, dy = ty - cy, dist = Math.hypot(dx, dy), bob = Math.sin(W.time * 6) * 1.5;
+    const tri = (x, y, ang, len, half) => {
+      const ux = Math.cos(ang), uy = Math.sin(ang);
+      return [[x + ux * len, y + uy * len], [x - uy * half, y + ux * half], [x + uy * half, y - ux * half]];
+    };
+    const fill = (pts, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); g.lineTo(pts[1][0], pts[1][1]); g.lineTo(pts[2][0], pts[2][1]); g.closePath(); g.fill(); };
+    if (dist < 64) { // getting close: a pulsing ring around the spot itself
+      const k = (W.time * 1.6) % 1, rx = 7 + k * 6, a = 1 - k;
+      g.strokeStyle = `rgba(255,95,143,${a})`; g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(Math.round(tx), Math.round(to.y * T + 10), rx, rx * 0.55, 0, 0, Math.PI * 2); g.stroke();
+    }
+    // far away: a round bubble over your head with an arrow inside, turning toward the target
+    const ang = Math.atan2(dy, dx), ux = Math.cos(ang), uy = Math.sin(ang);
+    const bx = Math.round(p.x + 8), by = Math.round(p.y - 26 + bob);
+    g.fillStyle = '#4a3352'; g.beginPath(); g.arc(bx, by, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, 7.6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ff5f8f'; g.lineWidth = 2.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(bx - ux * 4.6, by - uy * 4.6); g.lineTo(bx + ux * 1.5, by + uy * 1.5); g.stroke();
+    fill(tri(bx + ux * 0.5, by + uy * 0.5, ang, 5.2, 4), '#ff5f8f');
+    // and a little tail pointing down at you
+    g.fillStyle = '#4a3352'; g.fillRect(bx - 1, by + 9, 3, 1); g.fillRect(bx, by + 10, 1, 1);
   }
   function furnExtra(g, f) {
     if (f.k === 'rack') {

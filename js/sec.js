@@ -655,6 +655,18 @@ Service Account:  LocalSystem` },
           { id: 'a8', name: 'VLC media player', publisher: 'VideoLAN', version: '3.0.21', size: '163 MB', installed: '9/3/2026' }] }),
     };
   }
+  // DC01 itself, so Task Manager, Settings and Windows Security work on the server too (Windows Server 2025 has all three).
+  function serverPc(r) {
+    const pc = basePc('DC01', 'Administrator', r, { model: 'Mochi Rack Server R2' });
+    Object.assign(pc, { os: 'Windows Server 2025 Datacenter', cores: 8, ram: 32 });
+    pc.procs = pc.procs.filter(p => !/OneDrive|Teams/.test(p.name));
+    let pid = Math.max(...pc.procs.map(p => p.pid));
+    const svc = (name, exe, cpu, mem) => pc.procs.push({ pid: (pid += 8 + Math.floor(r() * 200)), name, exe, group: 'bg', cpu, mem, disk: 0, net: 0, user: 'SYSTEM', publisher: 'Microsoft Corporation', path: 'C:\\Windows\\System32\\' + exe, desc: name, status: '', crit: false, bad: false });
+    svc('DNS Server', 'dns.exe', 0.2, 64.3); svc('DFS Replication', 'dfsrs.exe', 0.1, 21.8); svc('Active Directory Web Services', 'Microsoft.ActiveDirectory.WebServices.exe', 0, 38.5); svc('Intersite Messaging', 'ismserv.exe', 0, 3.1);
+    pc.startup = pc.startup.filter(s => s.id === 'st3');
+    pc.apps = pc.apps.filter(a => a.id === 'a1');
+    return pc;
+  }
   const procBy = (pc, pid) => pc.procs.find(p => p.pid === pid) || null;
   const pcCpu = pc => Math.min(100, pc.procs.reduce((s, p) => s + p.cpu, 0) + 3);
   // End task. A critical process "crashes" the PC: it reboots, every process comes back, and the change log notes it.
@@ -1111,6 +1123,7 @@ Service Account:  LocalSystem` },
     fwSeed(w);
     portalSeed(w, r, now);
     pcsSeed(w, r);
+    w.pcs.DC01 = serverPc(rng(4410));
     gpoSeed(w, r, now);
     filesSeed(w, now);
     w.answers = {};
@@ -1118,7 +1131,11 @@ Service Account:  LocalSystem` },
     return w;
   }
   // Old saves (made before this file existed) get everything added the first time they're opened.
-  function ensure(w) { if (w && !w.sec) seed(w); return w; }
+  function ensure(w) {
+    if (w && !w.sec) seed(w);
+    if (w && w.pcs && !w.pcs.DC01) w.pcs.DC01 = serverPc(rng(4410));
+    return w;
+  }
   function nameOf(w, id) {
     const [k, ...rest] = String(id).split(':'); const v = rest.join(':');
     if (k === 'fw') { const r = fwRule(w, v); return r ? `firewall rule "${r.name}"` : 'a firewall rule'; }
