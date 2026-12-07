@@ -62,7 +62,10 @@
     'SOC Analyst': { emoji: 'moon', does: 'Watches alerts in a Security Operations Center, digs through logs to find attacks, and stops them.', tools: 'Event Viewer and a SIEM, firewalls, Active Directory', certs: 'CompTIA Security+ or CySA+, Blue Team Level 1, Microsoft SC-200' },
     'Systems Administrator': { emoji: 'scroll', does: 'Runs the servers and sets rules for every computer at once with Group Policy.', tools: 'Group Policy Management, PowerShell, Windows Server', certs: 'Microsoft AZ-800/AZ-801 (Windows Server), CompTIA Server+' },
     'Incident Responder': { emoji: 'shield', does: 'When an attack really happens, contains it, cleans it up, gets things running again, and writes up what happened.', tools: 'Security portals, firewalls, backups, logs', certs: 'GIAC GCIH, CompTIA CySA+' },
-    'Security Engineer': { emoji: 'star', does: 'Designs the defenses: better policies, alerts, backups and training, so the next attack fails.', tools: 'Everything you used in this game, and scripting', certs: 'CompTIA CASP+ / SecurityX, (ISC)2 CISSP later in your career' },
+    'Threat Hunter': { emoji: 'penguin', does: 'Goes looking for trouble before any alarm goes off: strange devices on the network, fake downloads, odd traffic.', tools: 'Kali Linux, nmap, hashes, threat intel feeds', certs: 'CompTIA CySA+, CompTIA Linux+, GIAC GCTH later on' },
+    'Security Engineer': { emoji: 'radar', does: 'Builds the defenses: finds open doors with scans, closes them with firewalls and policy, and re-tests to prove it worked.', tools: 'Kali Linux and nmap, firewalls, Group Policy, scripting', certs: 'CompTIA Security+ then PenTest+ or CySA+, CompTIA SecurityX (CASP+) later' },
+    'Digital Forensics Analyst': { emoji: 'magnifier', does: 'Examines evidence after an attack (files, logs, network captures) without changing it, and works out exactly what happened.', tools: 'Kali Linux, tcpdump and Wireshark, strings, hashes, threat intel', certs: 'GIAC GCFA or GCFE, CompTIA CySA+' },
+    'Security Architect': { emoji: 'star', does: 'Designs how the whole company stays safe: which defenses go where, how the network is split up, and how it all fits together, so the next attack fails.', tools: 'Everything you used in this game, plus diagrams, policies and lots of meetings', certs: '(ISC)2 CISSP, CompTIA SecurityX (CASP+)' },
   };
 
   const CHAPTERS = [
@@ -75,7 +78,16 @@
     { n: 7, name: 'Night shift at the SOC', blurb: 'Hunt through logs and stop attacks', sticker: 'moon', job: 'SOC Analyst' },
     { n: 8, name: 'Policy pastry', blurb: 'Set rules for every computer with Group Policy', sticker: 'scroll', job: 'Systems Administrator' },
     { n: 9, name: 'The Crumble incident', blurb: 'Ransomware! Contain it and bring the recipes back', sticker: 'shield', job: 'Incident Responder' },
+    { n: 10, name: 'Penguin pals', blurb: 'Kali Linux! Hidden files, hashes and a stranger on the network', sticker: 'penguin', job: 'Threat Hunter' },
+    { n: 11, name: 'Scan & seal', blurb: 'Find open doors with nmap, close them, prove it', sticker: 'radar', job: 'Security Engineer' },
+    { n: 12, name: 'Crumb detectives', blurb: 'Forensics, packet hunting and a Capture the Flag', sticker: 'magnifier', job: 'Digital Forensics Analyst' },
   ];
+  // Kali Linux helpers (js/kali.js). kfile: a file on the VM. klog: did the player do X (since the ticket started)?
+  const KH = '/home/kali', SPR = KH + '/Downloads/sprout', CR = KH + '/cases/crumble', CTF = KH + '/ctf';
+  const kfile = (w, p) => (w.kali && w.kali.fs[p]) || null;
+  const klog = (w, c, id, d) => w.log.some(e => e.t >= (c.start || 0) && e.id === id && (d == null || e.d === d));
+  const kread = (w, ids) => { for (const id of ids) SEC.read(w, id, 'check'); };
+  const kports = (w, ip) => { const h = window.KALI.hosts(w).find(x => x.ip === ip); return h ? (h.isolated ? 'down (isolated)' : h.ports.map(p => p[0] + '/' + p[1]).join('  ') || 'no open ports') : 'not on the network'; };
 
   const LIST = [
     // ---------------- Chapter 1 ----------------
@@ -949,6 +961,308 @@
       targets: ['file:D:\\Shares\\Recipes'], verify: ['file:D:\\Shares\\Recipes'],
       chips: ['D:\\Shares\\Recipes'],
     },
+    // ---------------- Chapter 10: Threat Hunter (Kali Linux) ----------------
+    {
+      id: 't28', ch: 10, num: 1028, npc: 'kiwi', term: true, title: 'Hello, Kali Linux!',
+      from: 'Kiwi Byteworth (kbyteworth), IT Lead',
+      body: 'I set up a Kali Linux virtual machine on DC01 for you! It\'s on the desktop. Get to know it: read welcome.txt, find its IP address, check it can reach DC01, and make a folder for your cases.',
+      need: ['Open Kali Linux from DC01\'s desktop.', 'Read welcome.txt and scope.txt.', 'Find the VM\'s IP address.', 'Ping DC01 (10.0.0.10) and get replies.', 'Make a folder called cases in your home folder.', 'Bonus: find the snack Kiwi hid.'],
+      intro: ['Hoo hoo! {name}, you beat ransomware. You\'re ready for the big kid tools.', 'I made you a Kali Linux virtual machine: a whole Linux computer running INSIDE DC01!', 'Security teams use Kali to check networks, files and traffic. You type commands into a terminal, a bit like PowerShell, but Linux.', 'Open it from DC01\'s desktop and read welcome.txt. Oh, and I hid a snack in there somewhere. Hoo!'],
+      waiting: ['Kali Linux is on DC01\'s desktop. Type ls and press Enter to look around!'],
+      thanks: ['Look at you, typing like a hacker in a movie! A good one, though.', 'And you found my matcha mochi. I was saving that. Hoo.'],
+      lesson: {
+        title: 'Your first Linux terminal',
+        why: ['Linux runs most web servers, routers, phones and smart gadgets, and most security tools run on it. So security people learn the Linux terminal early.',
+          'You type a command, press Enter, and it prints an answer. ls lists files, cd moves between folders, cat prints a file. Files whose names start with a dot are hidden from a plain ls.',
+          'Before you scan anything, you need permission. scope.txt says what Mochi Co. allows: only our own office network, 10.0.0.0/24.'],
+        words: [['Kali Linux', 'A free Linux made for security work, packed with tools for checking networks and computers.'], ['Virtual machine (VM)', 'A computer that runs as a program inside another computer. Hyper-V runs this one on DC01.'],
+          ['Terminal and shell', 'The terminal is the window you type in. The shell is the program that reads your commands (Kali uses zsh).'], ['Home folder (~)', 'Your own folder, /home/kali. The ~ sign is short for it.']],
+        guiLabel: 'Kali Linux terminal', guiApp: 'kali', term: true,
+        gui: ['Open Kali Linux from DC01\'s desktop.', 'See what\'s here: `ls`', 'Read Kiwi\'s note: `cat welcome.txt`, then the rules: `cat scope.txt`', 'Find this VM\'s address: `ip a` (look for inet next to eth0)', 'Check that you can reach DC01: `ping -c 4 10.0.0.10`', 'Make your cases folder: `mkdir cases`', 'Look again to see it: `ls`', 'Bonus: show hidden files with `ls -a`, then `cat` the snack file.'],
+        ps: [],
+        check: ['Run `ls` again: you should see cases.'],
+        note: 'Press Tab to finish a file name for you, and the Up arrow to bring back your last command. Pros use both all day!',
+      },
+      findings: [
+        { q: 'What is the Kali VM\'s IP address?', opts: ['10.0.0.50', '10.0.0.10', '127.0.0.1'], a: 0, why: 'ip a shows inet 10.0.0.50/24 on eth0. 127.0.0.1 is "localhost" (the VM talking to itself) and 10.0.0.10 is DC01.' },
+        { q: 'What snack did Kiwi hide in the hidden file?', opts: ['A strawberry daifuku', 'A matcha mochi', 'A cinnamon roll'], a: 1, why: 'ls -a shows .kiwi-snack, and it holds one (1) matcha mochi.' },
+      ],
+      setup(w) { KALI.SC.vmOn(w); }, after(w) { KALI.SC.vmOff(w); },
+      checks: [
+        { label: 'DC01 answered your ping', test: (w, c) => klog(w, c, 'kali:ping:10.0.0.10', 'ok'), fail: 'Ping DC01 from Kali and wait for replies: ping -c 4 10.0.0.10' },
+        { label: 'You made a cases folder', test: w => !!(kfile(w, KH + '/cases') && kfile(w, KH + '/cases').d), fail: 'Make a folder called cases in your home folder: mkdir cases' },
+      ],
+      targets: ['kali:*'], verify: ['kali:file:' + KH],
+      quickFn: w => { kread(w, ['kali:file:' + KH]); return ['Kali VM (10.0.0.50), your home folder:', '   ' + KALI.kids(w, KH).map(KALI.baseOf).filter(n => !n.startsWith('.')).join('  '), `cases folder: ${kfile(w, KH + '/cases') ? 'yes' : 'not yet'}`]; },
+      chips: ['10.0.0.10', 'welcome.txt', 'scope.txt'],
+    },
+    {
+      id: 't29', ch: 10, num: 1029, npc: 'sprout', term: true, title: 'Two downloads, one is a fake',
+      from: 'Sprout Nibbles (snibbles), Office',
+      body: 'I need MenuMaker for the spring menu! I found it on two websites, and one of them is FREE. Kiwi copied both downloads to the Kali VM (~/Downloads/sprout). Which one is real?',
+      need: ['On Kali, go to ~/Downloads/sprout and read Sprout\'s note.', 'The official site publishes a SHA-256 checksum. Check both installers against it.', 'Delete the fake installer. Keep the real one!', 'Block the fake site\'s domain in Mochi Security Center (Tenant Allow/Block list) so nobody else gets mail or links from it.'],
+      intro: ['Hiii {name}! I learned my lesson about free fonts. Mostly.', 'Now I need MenuMaker for the spring menu. I found it on the official site, menumaker.example...', '...and ALSO on menumaker-free.example, where it\'s FREE! It\'s the same program, right?', 'Kiwi said not to run either one until you check them on your Linux thing. They\'re in ~/Downloads/sprout.'],
+      waiting: ['Which MenuMaker is the real one? They\'re in ~/Downloads/sprout on Kali.'],
+      thanks: ['The real one installed perfectly. No pop-ups, no cruises!', 'So a hash is like a fingerprint for a file? That\'s so cool. And a little scary.'],
+      lesson: {
+        title: 'Hashes: fingerprints for files',
+        why: ['A hash is a short fingerprint made from every byte of a file. Change one byte and the SHA-256 hash comes out completely different.',
+          'Good software sites publish the hash of their real download. If your file\'s hash matches, it\'s exactly the file they made. If not, someone changed it, like a "free" copy with adware bundled in.',
+          'sha256sum prints a file\'s hash. sha256sum -c checks files against a list of hashes and says OK or FAILED.'],
+        words: [['Hash', 'A fingerprint of a file\'s contents. Same file, same hash. Different file, totally different hash.'], ['SHA-256', 'A strong kind of hash: 64 characters of 0-9 and a-f.'], ['Checksum file', 'A list of hashes a website publishes so you can check your download.'], ['Repack', 'Someone else\'s re-packaged copy of a program, often with extras you didn\'t ask for.']],
+        guiLabel: 'Kali Linux and Mochi Security Center', guiApp: 'kali', term: true,
+        gui: ['Go to the folder: `cd ~/Downloads/sprout`, then `ls`', 'Read Sprout\'s note: `cat README-from-Sprout.txt`', 'Fingerprint both installers: `sha256sum *.exe`', 'Compare them with the official hash: `cat menumaker-official-sha256.txt`. Or let Linux compare for you: `sha256sum -c menumaker-official-sha256.txt`', 'Delete the one that doesn\'t match: `rm` and its name. (Press Tab to finish the name.)', 'In Mochi Security Center > Tenant Allow/Block Lists, block the domain menumaker-free.example.'],
+        ps: [],
+        check: ['Run `ls` in ~/Downloads/sprout again: only the real installer (and the text files) should be left.'],
+        note: 'rm has no Recycle Bin. Double-check the name before you press Enter!',
+      },
+      findings: [{ q: 'Which installer matches the official SHA-256 hash?', opts: ['MenuMaker-Setup-FREE.exe', 'MenuMaker-Setup.exe', 'Both of them'], a: 1, why: 'sha256sum -c says MenuMaker-Setup.exe: OK. The FREE one has a different hash, so somebody changed it.' }],
+      setup(w) { KALI.SC.sproutOn(w); }, after(w) { KALI.SC.sproutOff(w); },
+      checks: [
+        { label: 'The fake installer is deleted', test: w => !kfile(w, SPR + '/MenuMaker-Setup-FREE.exe'), fail: 'MenuMaker-Setup-FREE.exe is still in ~/Downloads/sprout. Its hash doesn\'t match, so delete it.' },
+        { label: 'The real installer is still there', test: w => !!kfile(w, SPR + '/MenuMaker-Setup.exe'), fail: 'MenuMaker-Setup.exe is gone, and that was the real one! (Use a checkpoint or reset the server to get it back.)' },
+        { label: 'menumaker-free.example is blocked', test: w => SEC.isBlocked(w, 'menumaker-free.example'), fail: 'Block the domain menumaker-free.example in the Tenant Allow/Block list (Mochi Security Center).' },
+      ],
+      targets: ['kali:*', 'block:*'], verify: ['kali:file:' + SPR],
+      quickFn: w => { kread(w, ['kali:file:' + SPR]); return ['~/Downloads/sprout on Kali:', ...KALI.kids(w, SPR).map(p => '   ' + KALI.baseOf(p)), `menumaker-free.example blocked: ${SEC.isBlocked(w, 'menumaker-free.example') ? 'Yes' : 'No'}`]; },
+      chips: ['~/Downloads/sprout', 'menumaker-free.example'],
+    },
+    {
+      id: 't30', ch: 10, num: 1030, npc: 'biscuit', term: true, title: 'A stranger on the network',
+      from: 'Biscuit Honeypaw (bhoneypaw), Bakery',
+      body: 'The kitchen Wi-Fi has been SO slow since Monday, like something new is hogging it. Kiwi says to check what\'s connected to our network.',
+      need: ['On Kali, find every device that\'s up on the office network (10.0.0.0/24).', 'Compare them with Kiwi\'s list of approved devices, ~/inventory.csv. One device isn\'t on it.', 'Scan the stranger\'s ports, then read its web page.', 'Add the stranger to inventory.csv (a new line with its IP address) so IT can follow up.'],
+      intro: ['Hi {name}! Is it just me, or is the kitchen Wi-Fi super slow this week?', 'The order screen keeps buffering. It\'s like something new is hogging the network!', 'Kiwi says your Kali machine can see everything connected to our network. Can you find out what\'s new?'],
+      waiting: ['Still slow! Kiwi says: nmap -sn 10.0.0.0/24, then compare with inventory.csv.'],
+      thanks: ['A CAMERA? On top of the fridge?!', 'Noodle says it was to catch whoever keeps eating the croissants. ...It was Tofu. It was always Tofu.', 'Noodle unplugged it, and the Wi-Fi is zippy again!'],
+      lesson: {
+        title: 'Know what\'s on your network',
+        why: ['You can\'t protect what you don\'t know about. IT keeps an inventory: a list of every approved device.',
+          'nmap -sn asks every address "are you there?" (a ping sweep). Compare the answers with the inventory, and anything extra is a stranger: maybe harmless, maybe not.',
+          'Cheap smart gadgets (cameras, plugs, speakers) often run old software and send data to the internet. A camera streaming the break room to someone\'s cloud is a privacy problem too!'],
+        words: [['Ping sweep', 'Asking every address on a network "are you there?". nmap -sn does it.'], ['Port', 'A numbered door on a device for one service. 80 is web pages (HTTP), 554 is live video (RTSP).'], ['Shadow IT', 'Gadgets and apps people add without asking IT.'], ['IoT', 'The "Internet of Things": smart cameras, plugs, fridges...']],
+        guiLabel: 'Kali Linux terminal', guiApp: 'kali', term: true,
+        gui: ['Sweep the network: `nmap -sn 10.0.0.0/24`', 'Read the approved list: `cat inventory.csv`', 'Find an address from the sweep that isn\'t in the list. grep helps: `grep 10.0.0.60 inventory.csv` prints the line if it\'s approved, and nothing if it isn\'t.', 'Scan the stranger\'s ports. Put its address in place of ADDRESS: `nmap -sV ADDRESS`', 'It has a web page (port 80). Read it: `curl http://ADDRESS`', 'Add it to the inventory: `echo "ADDRESS,MeowCam,Camera,Owner,no" >> inventory.csv` (or edit the file with `nano inventory.csv`)', 'Check the end of the file: `tail -3 inventory.csv`'],
+        ps: [],
+        check: ['Run `tail -3 inventory.csv`: your new line should be at the bottom.'],
+        note: '>> adds to the END of a file. A single > replaces the whole file, so be careful which one you type!',
+      },
+      findings: [
+        { q: 'Which address isn\'t on the inventory?', opts: ['10.0.0.60', '10.0.0.77', '10.0.0.50'], a: 1, why: '10.0.0.60 is PRINTER-01 and 10.0.0.50 is your Kali VM. 10.0.0.77 isn\'t on the list.' },
+        { q: 'What is it?', opts: ['A camera streaming the break room to the internet', 'A second printer', 'Someone\'s gaming laptop'], a: 0, why: 'Its web page says MeowCam Mini, pointed at the snack shelf, uploading 24/7 to cloud.meowcam.example.' },
+        { q: 'Who set it up? (Its web page says.)', opts: ['Biscuit', 'Noodle', 'Marsha'], a: 1, why: 'Owner account: noodle.d@freemail.example.' },
+      ],
+      setup(w) { KALI.SC.camOn(w); }, after(w) { KALI.SC.camOff(w); },
+      checks: [
+        { label: 'You swept the whole office network', test: (w, c) => klog(w, c, 'kali:sweep'), fail: 'Find every device that\'s up: nmap -sn 10.0.0.0/24' },
+        { label: 'You scanned the stranger\'s ports', test: (w, c) => klog(w, c, 'kali:scan:10.0.0.77'), fail: 'Scan the unknown device\'s ports with nmap.' },
+        { label: 'The stranger is on the inventory now', test: w => { const f = kfile(w, KH + '/inventory.csv'); return !!(f && /^10\.0\.0\.77\b/m.test(f.c || '')); }, fail: 'Add a line that starts with the stranger\'s IP address to ~/inventory.csv.' },
+        { label: 'The approved devices are still listed', test: w => { const f = kfile(w, KH + '/inventory.csv'); return !!(f && /^10\.0\.0\.10,DC01/m.test(f.c || '')); }, fail: 'inventory.csv lost its old lines (did you use > instead of >>?). Use a checkpoint or reset the server to get them back.' },
+      ],
+      targets: ['kali:*'], verify: ['kali:file:' + KH + '/inventory.csv'],
+      quickFn: w => { kread(w, ['kali:file:' + KH + '/inventory.csv']); const f = kfile(w, KH + '/inventory.csv'); return ['Last lines of ~/inventory.csv on Kali:', ...((f && f.c) || '').trim().split('\n').slice(-3).map(l => '   ' + l)]; },
+      chips: ['10.0.0.0/24', 'inventory.csv'],
+    },
+    // ---------------- Chapter 11: Security Engineer ----------------
+    {
+      id: 't31', ch: 11, num: 1031, npc: 'kiwi', term: true, title: 'What does DC01 show the network?',
+      from: 'Kiwi Byteworth (kbyteworth), IT Lead',
+      body: 'Before the insurance audit, scan DC01 from Kali and look at every open port. Anything we don\'t need gets closed in Windows Defender Firewall. Then scan again to prove it.',
+      need: ['On Kali, scan DC01\'s ports and versions (nmap -sV).', 'Find the open port that shouldn\'t be there. (DC01 needs DNS, Kerberos, RPC, LDAP, SMB and the rest of Active Directory.)', 'Close it in Windows Defender Firewall on DC01: disable the rule that allows it.', 'Scan again to check it\'s gone, without breaking the ports DC01 needs.'],
+      intro: ['Hoo! Look at your new title. Security Engineers build the defenses, and step one is knowing what\'s exposed.', 'The insurance auditor wants proof that DC01 only has the doors open that it needs.', 'Scan it from Kali with nmap. Most of what you see is normal Active Directory stuff. One thing is... old. Very old. I may have set it up. Years ago.', 'Close it in the firewall, then scan again to prove it\'s shut.'],
+      waiting: ['nmap -sV 10.0.0.10 on Kali. Which port looks out of place?'],
+      thanks: ['Port 21, closed! That FTP rule sent recipes AND passwords as plain text. Anyone on the Wi-Fi could have read them.', 'Scan, fix, then scan again to prove it: exactly how the pros do it. Hoo!'],
+      lesson: {
+        title: 'Scan, fix, scan again',
+        why: ['Every open port is a door into a computer. A Security Engineer keeps only the doors that are needed and closes the rest. That\'s called shrinking the attack surface.',
+          'A domain controller needs lots of ports for Active Directory: 53 (DNS), 88 (Kerberos), 135 (RPC), 389 and 636 (LDAP), 445 (SMB) and more. Those are normal.',
+          'FTP (port 21) is ancient. It sends user names, passwords and files as plain text that anyone on the network can read. Nothing at Mochi Co. uses it any more, so close it, then scan again to prove the fix worked.'],
+        words: [['Port', 'A numbered door for one service. A web server listens on 80, FTP on 21.'], ['Attack surface', 'All the ways in. Fewer open ports = a smaller attack surface.'], ['Plain text', 'Not encrypted: anyone who sees the traffic can read it.'], ['nmap -sV', 'Scan the ports and guess which program and version answers on each one.']],
+        guiLabel: 'Kali Linux and Windows Defender Firewall', guiApp: 'kali', term: true,
+        gui: ['On Kali, scan DC01: `nmap -sV 10.0.0.10`', 'Read the list. Which service isn\'t part of Active Directory, and isn\'t something Mochi Co. uses?', 'Open Windows Defender Firewall on DC01 > Inbound Rules. Find the rule that allows that port (look at the Local Port column).', 'Right-click it > Disable Rule. (Leave the Active Directory rules alone!)', 'Back on Kali, scan again to prove it: `nmap -sV 10.0.0.10`'],
+        ps: ["Disable-NetFirewallRule -DisplayName 'Recipe FTP (TCP-In)'"],
+        check: ['On Kali, `nmap -p 21 10.0.0.10` should say filtered, not open.'],
+        note: 'Always re-test after a fix. "I changed the setting" isn\'t proof. "The scan shows it closed" is.',
+      },
+      findings: [
+        { q: 'Which open port on DC01 shouldn\'t be there?', opts: ['53 (DNS)', '21 (FTP)', '389 (LDAP)'], a: 1, why: 'DNS and LDAP are part of Active Directory. FTP on port 21 was left over from an old label printer.' },
+        { q: 'Why is FTP risky?', opts: ['It sends passwords and files as plain text', 'It\'s too slow', 'It fills up the disk'], a: 0, why: 'FTP has no encryption. Anyone who can see the traffic can read the password.' },
+      ],
+      setup(w) { KALI.SC.ftpOn(w); }, after(w) { KALI.SC.ftpOff(w); },
+      checks: [
+        { label: 'Port 21 (FTP) is closed', test: w => !SEC.fwAllows(w, '10.0.0.50', 21) && !SEC.fwAllows(w, '203.0.113.1', 21), fail: 'Port 21 is still open on DC01. Disable the firewall rule that allows it.' },
+        { label: 'Active Directory still works', test: w => { const h = KALI.hosts(w).find(x => x.ip === '10.0.0.10'); const open = h ? h.ports.map(p => p[0]) : []; return [53, 88, 135, 389, 445, 464, 636, 3268].every(p => open.includes(p)); },
+          fail: w => { const h = KALI.hosts(w).find(x => x.ip === '10.0.0.10'); const open = h ? h.ports.map(p => p[0]) : []; const gone = [53, 88, 135, 389, 445, 464, 636, 3268].filter(p => !open.includes(p)); return `You closed port${gone.length > 1 ? 's' : ''} ${gone.join(', ')}, and DC01 needs ${gone.length > 1 ? 'them' : 'it'} for Active Directory. Turn that rule back on!`; } },
+        { label: 'You scanned DC01 to find it', test: (w, c) => klog(w, c, 'kali:scan:10.0.0.10'), fail: 'Scan DC01 from Kali first: nmap -sV 10.0.0.10' },
+      ],
+      targets: ['kali:*', 'fw:*'], verify: ['kali:scan:10.0.0.10'],
+      quickFn: w => { kread(w, ['kali:scan:10.0.0.10']); return ['What Kali sees open on DC01 right now:', '   ' + kports(w, '10.0.0.10')]; },
+      chips: ['10.0.0.10'],
+    },
+    {
+      id: 't32', ch: 11, num: 1032, npc: 'phone', kind: 'call', title: '"Can you scan their website?"',
+      from: 'Lulu Latte (llatte), Front Counter (phone)',
+      body: 'Lulu is calling: the Sugar Supply ordering website keeps timing out, and she wants you to "hack it with your Kali thing" to find out why.',
+      need: ['Answer the IT phone (the little table next to your desk).', 'Mochi Co. rule (scope.txt): only test systems we own, or have written permission to test.'],
+      intro: ['*ring ring* *ring ring*'],
+      thanks: ['Hoo! Perfect. Kali is a power tool, and power tools come with rules.', 'Scanning someone else\'s website without permission can be against the law, even when you mean well. You helped Lulu without breaking a single rule. That\'s the job!'],
+      thanksWho: 'Kiwi',
+      steps: [
+        { who: 'Lulu', text: 'Hiii, it\'s Lulu at the front counter! The Sugar Supply order website keeps timing out and we\'re almost out of sprinkles! You have that hacker computer now, right? Can you scan their website and find out what\'s wrong?',
+          opts: [{ label: 'Sure, a quick nmap scan of sugarsupply.example', why: 'Sugar Supply\'s website isn\'t ours, and they never gave us permission. Scanning it breaks Mochi Co.\'s rules, and it can break the law.' },
+            { label: 'Explain that we only scan systems we own or have permission to test, but you can still help', ok: true, reply: 'Ohh, like how I can\'t go behind the counter at the bakery next door? Okay! So what CAN we do?' },
+            { label: 'Scan it from home so it doesn\'t count', why: 'Where you scan from doesn\'t matter. Without the owner\'s permission, it\'s still not okay.' }] },
+        { who: 'Lulu', text: 'So how do we find out if the problem is them or us?',
+          opts: [{ label: 'Try a different website, and ask a coworker to try Sugar Supply too', ok: true, reply: 'Pip says Sugar Supply is slow on his computer too, but every other website is fine!' },
+            { label: 'Restart DC01, just in case', why: 'Restarting the server signs everyone out and breaks things for the whole company. Find out where the problem is first.' }] },
+        { who: 'Lulu', text: 'Okay, so it\'s their website. What now? We REALLY need sprinkles.',
+          opts: [{ label: 'Call Sugar Supply\'s support line, tell them their site is timing out, and order by phone', ok: true, reply: 'Ooh, their number is right on our last invoice! Calling now. Thank you!!' },
+            { label: 'Try to sign in to their admin page and fix it for them', why: 'That\'s breaking into someone else\'s system, even if you mean well. Tell the owner and let them fix it.' }] },
+      ],
+      lesson: {
+        title: 'Permission first',
+        why: ['Tools like nmap are like a locksmith\'s tools: fine on your own doors, not okay on someone else\'s.',
+          'Security testers always get written permission first. It says what they may test (the scope) and what they may not. At Mochi Co. that\'s scope.txt: only 10.0.0.0/24.',
+          'If someone else\'s website is broken, tell its owner. Lots of companies list a support or security contact for exactly this.'],
+        words: [['Scope', 'The list of systems a tester is allowed to test.'], ['Authorization', 'Written permission from the owner.'], ['Responsible disclosure', 'Telling the owner about a problem privately, so they can fix it.']],
+        guiLabel: 'the phone', guiApp: null,
+        gui: ['Answer the IT phone next to your desk.', 'Help Lulu without testing anything that isn\'t ours.'], ps: [], check: ['Finish the call.'],
+      },
+      setup() { }, after() { }, checks: [],
+    },
+    {
+      id: 't33', ch: 11, num: 1033, npc: 'marsha', term: true, title: 'Remote Desktop on the laptops',
+      from: 'Marsha Mallow (mmallow), CEO',
+      body: 'I read that attackers love laptops with "Remote Desktop" switched on. Are any of ours like that? If so, please switch it off for every laptop at once.',
+      need: ['On Kali, scan every laptop (10.0.0.31-40) for Remote Desktop, port 3389.', 'Switch Remote Desktop off for all laptops with Group Policy: in the GPO Laptop Settings, set "Allow users to connect remotely by using Remote Desktop Services" to Disabled.', 'Scan the laptops again to prove it.'],
+      intro: ['Hello, dear! I read the most alarming article over breakfast.', 'It said attackers LOVE laptops with "Remote Desktop" switched on. They knock on the door and try passwords all day!', 'Are any of OUR laptops like that? Kiwi says you can check them all at once with your Kali machine.', 'And if they are, please switch it off for every laptop. You do that with policies now, don\'t you? So clever.'],
+      waiting: ['Are our laptops safe, dear? Kiwi says to scan port 3389.'],
+      thanks: ['All closed? Splendid! I\'ll sleep much better.', 'And Kiwi says you can still help people with Quick Assist when they ask. The best of both worlds!'],
+      lesson: {
+        title: 'Find it with a scan, fix it with Group Policy',
+        why: ['Remote Desktop (RDP, port 3389) lets someone control a computer over the network. It\'s handy on servers, but on laptops it\'s usually just an extra door, and attackers search for it all day long.',
+          'One nmap scan checks every laptop. Fixing them one at a time would be slow and easy to forget, so use Group Policy: one setting in the Laptop Settings GPO reaches every laptop in the Laptops OU.',
+          'Then scan again. The scan is your proof that the policy really reached the laptops.'],
+        words: [['RDP', 'Remote Desktop Protocol, port 3389. Controls a computer from somewhere else.'], ['Address range', '10.0.0.31-40 means every address from .31 to .40. nmap scans them all in one go.'], ['Disabled', 'For "Allow users to connect remotely...", Disabled means nobody can Remote Desktop in.']],
+        guiLabel: 'Kali Linux and Group Policy Management', guiApp: 'kali', term: true,
+        gui: ['On Kali, check every laptop for RDP: `nmap -p 3389 10.0.0.31-40`', 'Note which ones say open.', 'Open Group Policy Management. Right-click the GPO Laptop Settings > Edit...', 'Computer Configuration > Policies > Administrative Templates > Windows Components > Remote Desktop Services > Remote Desktop Session Host > Connections.', 'Double-click "Allow users to connect remotely by using Remote Desktop Services". Choose Disabled, then OK.', 'Back on Kali, scan again: `nmap -p 3389 10.0.0.31-40`'],
+        ps: ["Set-GPRegistryValue -Name 'Laptop Settings' -Key 'HKLM\\Software\\Policies\\Microsoft\\Windows NT\\Terminal Services' -ValueName fDenyTSConnections -Type DWord -Value 1"],
+        check: ['On Kali, `nmap -p 3389 10.0.0.31-40` should show no open ports.'],
+        note: 'In real life, laptops pick up new policy at their next refresh (about every 90 minutes) or after gpupdate /force. Here it happens right away.',
+      },
+      findings: [{ q: 'Which laptops had Remote Desktop open?', opts: ['LAPTOP-01, LAPTOP-03 and LAPTOP-05', 'LAPTOP-02, LAPTOP-04 and LAPTOP-06', 'All of them'], a: 1, why: 'The first scan showed 3389/tcp open on LAPTOP-02, LAPTOP-04 and LAPTOP-06.' }],
+      setup(w) { KALI.SC.rdpOn(w); }, after(w) { KALI.SC.rdpOff(w); },
+      checks: [
+        { label: 'Group Policy turns Remote Desktop off for laptops', test: w => effVal(w, DN.laptops, 'AllowRDP') === 'Disabled', fail: 'Laptops still allow Remote Desktop. In the GPO Laptop Settings, set "Allow users to connect remotely by using Remote Desktop Services" to Disabled.' },
+        { label: 'No laptop has port 3389 open', test: w => !KALI.hosts(w).some(h => h.kind === 'laptop' && h.ports.some(p => p[0] === 3389)), fail: 'A scan still finds port 3389 open on a laptop.' },
+        { label: 'You scanned the laptops', test: (w, c) => klog(w, c, 'kali:scan:10.0.0.34'), fail: 'Scan the laptops from Kali first: nmap -p 3389 10.0.0.31-40' },
+      ],
+      targets: ['kali:*', 'gpo:*'], verify: ['kali:scan:10.0.0.36'],
+      quickFn: w => { kread(w, ['kali:scan:10.0.0.36']); return ['What Kali sees on the laptops right now:', ...KALI.hosts(w).filter(h => h.kind === 'laptop').map(h => `   ${h.name.padEnd(10)} ${h.ports.some(p => p[0] === 3389) ? '3389 OPEN' : '3389 closed'}`)]; },
+      chips: ['10.0.0.31-40', 'Laptop Settings'],
+    },
+    // ---------------- Chapter 12: Digital Forensics Analyst ----------------
+    {
+      id: 't34', ch: 12, num: 1034, npc: 'saffron', term: true, title: 'What is evidence.bin?',
+      from: 'Saffron Whiskerton, SOC Lead',
+      body: 'I saved the file Hazel opened in the Crumble attack. It\'s in ~/cases/crumble on Kali. Find out what it really is, check it against our threat intel, and pull out the addresses it talks to. Then block anything we haven\'t blocked yet.',
+      need: ['On Kali, go to ~/cases/crumble. Don\'t run evidence.bin, and don\'t delete it!', 'Find out what kind of file it really is, and fingerprint it (SHA-256).', 'Look the hash up in ~/intel/known-bad.txt.', 'Pull the readable text out of it and look for web addresses.', 'One address is new. Look up its IP address, then block the domain in Mochi Security Center and the IP outbound in Windows Defender Firewall on DC01.'],
+      intro: ['{name}, got a minute? Forensics time.', 'Before FRONT-PC-01 was wiped, I copied the file Hazel opened: Cookie_Order_Form.pdf.exe. It\'s on Kali as ~/cases/crumble/evidence.bin.', 'I want to know what it is, what our threat intel says about it, and every address it talks to.', 'Rule one of forensics: look, don\'t touch. Never run it, never change it.'],
+      waiting: ['~/cases/crumble on Kali. Try file, sha256sum and strings. Look, don\'t touch!'],
+      thanks: ['A backup server we didn\'t know about. If Crumble ever woke up again, it would have phoned THAT one.', 'Now it can\'t. That\'s what forensics is for: learn everything from the evidence, then close the last doors.'],
+      lesson: {
+        title: 'Looking inside a suspicious file',
+        why: ['Forensics means studying evidence without changing it. You never run malware to see what it does (that\'s for special locked-down labs), and you never edit or delete the evidence.',
+          'file tells you what something really is, whatever its name says. sha256sum fingerprints it, so you can look it up in threat intel: lists of known-bad hashes, addresses and domains shared between security teams.',
+          'strings pulls readable text out of a program. Malware often has its server addresses hiding in there in plain sight. Any address you haven\'t blocked yet is an open door.'],
+        words: [['Forensics', 'Studying evidence carefully to learn exactly what happened.'], ['Threat intel', 'Shared lists of known-bad hashes, IPs and domains.'], ['IOC', 'Indicator of compromise: a clue like a hash, IP or domain that points to an attack.'], ['C2 server', 'Command and control: the attacker\'s server that malware talks to.']],
+        guiLabel: 'Kali Linux, Mochi Security Center and Windows Defender Firewall', guiApp: 'kali', term: true,
+        gui: ['`cd ~/cases/crumble`, then read Saffron\'s note: `cat notes-from-saffron.txt`', 'What is it really? `file evidence.bin`', 'Fingerprint it: `sha256sum evidence.bin`', 'Look the hash up in the intel feed. Paste the hash in place of HASH: `grep HASH ~/intel/known-bad.txt`', 'Find the addresses inside: `strings evidence.bin | grep http`', 'One you\'ve seen before (chapter 9). Look up the new one: `dig +short DOMAIN`', 'Mochi Security Center > Tenant Allow/Block Lists: block the new domain.', 'Windows Defender Firewall > Outbound Rules > New Rule... > Custom > Scope: the new IP address as the remote address > Block the connection.'],
+        ps: ["New-NetFirewallRule -DisplayName 'Block Crumble backup C2' -Direction Outbound -RemoteAddress 192.0.2.151 -Action Block"],
+        check: ['Press Check my work, or look at Outbound Rules in Windows Defender Firewall.'],
+        note: 'Typing a hash is no fun. Select it with the mouse and copy it, or let grep find it: sha256sum evidence.bin | cut -d " " -f 1',
+      },
+      findings: [
+        { q: 'What is evidence.bin really?', opts: ['A PDF document', 'A Windows program (PE32+ executable)', 'A text file'], a: 1, why: 'file says PE32+ executable for MS Windows. The attachment was called .pdf.exe, and the .exe part was the truth.' },
+        { q: 'What does the threat intel feed call it?', opts: ['GumdropStealer', 'Crumble ransomware loader', 'JellyRoll adware'], a: 1, why: 'Its SHA-256 hash is in known-bad.txt as "Crumble ransomware loader".' },
+        { q: 'Which address hadn\'t we blocked yet?', opts: ['192.0.2.150', 'update.crumble-cdn.example', 'sweet-cookie-wholesale.example'], a: 1, why: 'strings shows two addresses. 192.0.2.150 was blocked in chapter 9. update.crumble-cdn.example is a backup we missed.' },
+      ],
+      setup(w) { KALI.SC.evidenceOn(w); }, after(w) { KALI.SC.evidenceOff(w); },
+      checks: [
+        { label: 'update.crumble-cdn.example is blocked', test: w => SEC.isBlocked(w, 'update.crumble-cdn.example'), fail: 'Block update.crumble-cdn.example in the Tenant Allow/Block list (Mochi Security Center).' },
+        { label: 'Its IP address is blocked outbound', test: w => SEC.fwBlocks(w, '192.0.2.151', 'out'), fail: 'DC01 can still talk to the backup server. Look up update.crumble-cdn.example with dig, then make an OUTBOUND block rule for that IP.' },
+        { label: 'The evidence is untouched', test: w => { const f = kfile(w, CR + '/evidence.bin'); return !!(f && f.bin && f.bin.h === KALI.CRUMBLE); }, fail: 'evidence.bin is gone or changed! Evidence has to stay exactly as it was. (A checkpoint or a server reset brings it back.)' },
+      ],
+      targets: ['kali:*', 'block:*', 'fw:*'], verify: ['fw:list:out'],
+      quickFn: w => { kread(w, ['fw:list:out']); return [`update.crumble-cdn.example blocked: ${SEC.isBlocked(w, 'update.crumble-cdn.example') ? 'Yes' : 'No'}`, `Outbound to 192.0.2.151 blocked: ${SEC.fwBlocks(w, '192.0.2.151', 'out') ? 'Yes' : 'No'}`, `evidence.bin still there: ${kfile(w, CR + '/evidence.bin') ? 'Yes' : 'NO'}`]; },
+      chips: ['~/cases/crumble', '~/intel/known-bad.txt', 'evidence.bin'],
+    },
+    {
+      id: 't35', ch: 12, num: 1035, npc: 'saffron', term: true, title: 'Something is phoning home',
+      from: 'Saffron Whiskerton, SOC Lead',
+      body: 'I captured 5 minutes of office network traffic: ~/cases/office.pcap on Kali. Something in there is "beaconing" (checking in with an attacker\'s server on a timer). Find the device, isolate it, and block the server.',
+      need: ['On Kali, read the capture with tcpdump.', 'Count where the packets go, and look for something small and regular. (Busy doesn\'t mean bad!)', 'Check suspicious addresses against ~/intel/known-bad.txt.', 'Find out which computer it is, isolate it in Mochi Security Center > Devices, and block the server\'s IP outbound in Windows Defender Firewall.', 'Don\'t isolate anyone who\'s just watching videos!'],
+      intro: ['{name}. I\'ve got a puzzle for you.', 'Our intel feed says a remote-control malware called SugarRAT is going around bakeries. It "beacons": it checks in with its server on a timer, like clockwork.', 'I captured 5 minutes of our office traffic. It\'s on Kali: ~/cases/office.pcap.', 'Find the beacon. Then cut that device off and block its server.'],
+      waiting: ['tcpdump -r ~/cases/office.pcap -n. Big traffic is usually innocent. Look for small and regular.'],
+      thanks: ['LAPTOP-04. Ziggy\'s laptop. Ziggy installed a "free recipe screensaver" last week. Of course.', 'You found a beacon in raw packets. Plenty of analysts can\'t do that. Hoo, as Kiwi would say.'],
+      lesson: {
+        title: 'Hunting a beacon in packets',
+        why: ['A packet capture (pcap) is a recording of network traffic. tcpdump reads it, one line per packet: the time, who sent it, who it went to, and how big it was.',
+          'Remote-controlled malware "beacons": it checks in with its command-and-control server on a timer, with small messages that are always the same size. Big traffic (like a video) is usually innocent.',
+          'Count destinations with a pipeline: awk picks a column, sort and uniq -c count it, sort -nr puts the biggest first. Then filter on one address to see its timing.'],
+        words: [['Packet capture (pcap)', 'A recording of network traffic.'], ['Beacon', 'Regular "I\'m here, any orders?" messages from malware to its server.'], ['Pipeline', 'Commands joined with |. Each one\'s output becomes the next one\'s input.'], ['Isolate', 'Cut a device off the network, except for the security tools.']],
+        guiLabel: 'Kali Linux, Mochi Security Center and Windows Defender Firewall', guiApp: 'kali', term: true,
+        gui: ['See what the capture looks like: `tcpdump -r ~/cases/office.pcap -n | head`', 'Count where packets go: `tcpdump -r ~/cases/office.pcap -n | awk \'{print $5}\' | sort | uniq -c | sort -nr`', 'The address with the most packets is big video traffic. Which outside address only gets a few?', 'Check it against the intel feed (put it in place of ADDRESS): `grep ADDRESS ~/intel/known-bad.txt`', 'See its timing, and which inside computer talks to it: `tcpdump -r ~/cases/office.pcap -n host ADDRESS`', 'Which computer is that inside address? `nslookup INSIDE-ADDRESS`', 'Mochi Security Center > Devices > that computer > Isolate device.', 'Windows Defender Firewall > Outbound Rules > New Rule... > Custom > block the server\'s IP as the remote address.'],
+        ps: ["New-NetFirewallRule -DisplayName 'Block SugarRAT C2' -Direction Outbound -RemoteAddress 203.0.113.200 -Action Block"],
+        check: ['Press Check my work, or open the device in Mochi Security Center: it should say Isolated.'],
+        note: 'Packet sizes are clues. A video streams big chunks (1448 bytes). A beacon sends the same small message every time.',
+      },
+      findings: [
+        { q: 'Which device is beaconing?', opts: ['OFFICE-PC-02 (it has the most packets)', 'LAPTOP-04 (10.0.0.34)', 'DC01 (10.0.0.10)'], a: 1, why: '10.0.0.34 talks to 203.0.113.200, the SugarRAT server in the intel feed. nslookup says it\'s laptop-04.' },
+        { q: 'How often does it check in?', opts: ['Every 60 seconds, like clockwork', 'At random times', 'Just once'], a: 0, why: 'tcpdump host 203.0.113.200 shows the same small packet every minute.' },
+        { q: 'Why isn\'t OFFICE-PC-02 the problem, even with the most packets?', opts: ['It\'s big, normal video traffic from a video site', 'It\'s switched off', 'It\'s the domain controller'], a: 0, why: 'Its packets come from a video site in big 1448-byte chunks. Busy isn\'t the same as bad. (Sprout was watching cake videos.)' },
+      ],
+      setup(w) { KALI.SC.beaconOn(w); }, after(w) { KALI.SC.beaconOff(w); },
+      checks: [
+        { label: 'LAPTOP-04 is isolated', test: w => !!SEC.device(w, 'LAPTOP-04').isolated, fail: 'The beaconing laptop isn\'t isolated yet (Mochi Security Center > Devices).' },
+        { label: 'The SugarRAT server is blocked outbound', test: w => SEC.fwBlocks(w, '203.0.113.200', 'out'), fail: 'Make an OUTBOUND firewall rule on DC01 that blocks the server\'s IP address.' },
+        { label: 'Nobody else got isolated', test: w => !w.portal.devices.some(d => d.isolated && d.name !== 'LAPTOP-04'), fail: w => `You isolated ${w.portal.devices.filter(d => d.isolated && d.name !== 'LAPTOP-04').map(d => d.name).join(', ')}. Only the beaconing device should be cut off: release the others.` },
+      ],
+      targets: ['kali:*', 'dev:*', 'fw:*'], verify: ['dev:LAPTOP-04'],
+      quickFn: w => { kread(w, ['dev:LAPTOP-04']); const iso = w.portal.devices.filter(d => d.isolated).map(d => d.name); return [`Isolated devices: ${iso.join(', ') || 'none'}`, `Outbound to 203.0.113.200 blocked: ${SEC.fwBlocks(w, '203.0.113.200', 'out') ? 'Yes' : 'No'}`]; },
+      chips: ['~/cases/office.pcap', '~/intel/known-bad.txt'],
+    },
+    {
+      id: 't36', ch: 12, num: 1036, npc: 'kiwi', term: true, title: 'Mochi Capture the Flag',
+      from: 'Kiwi Byteworth (kbyteworth), IT Lead',
+      body: 'Practice day! I made a little Capture the Flag game in ~/ctf on Kali. Find all four flags. Each one looks like MOCHI{...}.',
+      need: ['On Kali, go to ~/ctf and read README.txt.', 'Flag 1 is in a hidden file.', 'Flag 2 is somewhere in bakery.log (400 lines!).', 'Flag 3 is in secret-note.txt, base64-encoded.', 'Flag 4 is inside mystery.bin.'],
+      intro: ['Hoo hoo! It\'s CTF day!', 'Security folks practice with "Capture the Flag" games: puzzles where you hunt for secret codes called flags.', 'I hid four flags in ~/ctf on Kali, using everything you\'ve learned: hidden files, grep, base64 and strings.', 'Find all four! No peeking at my notes. ...I don\'t have notes. Hoo.'],
+      waiting: ['Four flags in ~/ctf. Each one looks like MOCHI{...}. Read README.txt first!'],
+      thanks: ['ALL FOUR! You\'re a natural.', 'Real CTFs run all year, online and at conferences, and lots of security people got started exactly like this.'],
+      lesson: {
+        title: 'Capture the Flag',
+        why: ['A CTF is a security puzzle game. You hunt for flags (secret codes) using the same tools security people use every day.',
+          'Hidden files start with a dot, and ls -a shows them. grep searches a huge file in a blink. Base64 looks scrambled, but it\'s only a way of writing data, not a lock: base64 -d turns it right back. strings finds readable text hiding inside programs.'],
+        words: [['CTF', 'Capture the Flag: a game of security puzzles.'], ['Flag', 'The secret code that proves you solved a puzzle.'], ['Encoding vs encryption', 'Encoding (like base64) just changes how data looks. Encryption needs a key to undo. Never "protect" a secret with base64!']],
+        guiLabel: 'Kali Linux terminal', guiApp: 'kali', term: true,
+        gui: ['`cd ~/ctf` and read the rules: `cat README.txt`', 'Flag 1: `ls -a` shows hidden files. `cat` the one that looks like a flag.', 'Flag 2: search instead of scrolling: `grep MOCHI bakery.log`', 'Flag 3: `cat secret-note.txt` looks like gibberish. Decode it: `base64 -d secret-note.txt`', 'Flag 4: it\'s a binary file, so cat looks messy. `strings mystery.bin` pulls out the text. Add `| grep MOCHI` to find the flag fast.'],
+        ps: [],
+        check: ['Pick the four flags when you resolve the ticket.'],
+      },
+      findings: [
+        { q: 'Flag 1 (the hidden file)', opts: ['MOCHI{hidden_in_plain_sight}', 'MOCHI{dot_dot_dot}', 'MOCHI{ls_is_for_listing}'], a: 0, why: 'ls -a shows .flag1.txt.' },
+        { q: 'Flag 2 (bakery.log)', opts: ['MOCHI{oven_temperature_ok}', 'MOCHI{grep_finds_the_crumbs}', 'MOCHI{read_all_400_lines}'], a: 1, why: 'grep MOCHI bakery.log finds it on line 267.' },
+        { q: 'Flag 3 (secret-note.txt)', opts: ['MOCHI{base64_is_encryption}', 'MOCHI{secret_note_secret}', 'MOCHI{base64_is_not_encryption}'], a: 2, why: 'base64 -d secret-note.txt decodes it. Anyone can do that, which is the point!' },
+        { q: 'Flag 4 (mystery.bin)', opts: ['MOCHI{strings_attached}', 'MOCHI{binary_bunny}', 'not a flag, keep looking'], a: 0, why: 'strings mystery.bin | grep MOCHI finds it.' },
+      ],
+      setup(w) { KALI.SC.ctfOn(w); }, after(w) { KALI.SC.ctfOn(w); },
+      checks: [
+        { label: 'You opened all four puzzle files', test: (w, c) => ['.flag1.txt', 'bakery.log', 'secret-note.txt', 'mystery.bin'].every(f => klog(w, c, 'kali:file:' + CTF + '/' + f)), fail: (w, c) => `Look inside every puzzle file. Not opened yet: ${['.flag1.txt', 'bakery.log', 'secret-note.txt', 'mystery.bin'].filter(f => !klog(w, c, 'kali:file:' + CTF + '/' + f)).join(', ')}` },
+      ],
+      targets: ['kali:*'], verify: [],
+      chips: ['~/ctf'],
+    },
   ];
   const idx = id => LIST.findIndex(t => t.id === id);
 
@@ -956,6 +1270,7 @@
   function worldFor(i) {
     const w = A.seed();
     SEC.seed(w);
+    if (window.KALI) window.KALI.seed(w);
     for (let j = 0; j < i && j < LIST.length; j++) LIST[j].after.call(LIST[j], w);
     if (LIST[i]) LIST[i].setup.call(LIST[i], w);
     w.log = [];
@@ -977,6 +1292,13 @@
     if ((m = s.match(/^pc:([^:]+):(procs|startup|apps|defender)$/))) return `${{ procs: 'Task Manager', startup: 'Startup apps', apps: 'Installed apps', defender: 'Windows Security' }[m[2]]} on ${m[1]}`;
     if ((m = s.match(/^dev:(.+)$/))) return `${m[1]} in Devices`;
     if ((m = s.match(/^file:(.+)$/))) return m[1];
+    if ((m = s.match(/^kali:file:(.+)$/))) return `${window.KALI ? KALI.tilde(m[1]) : m[1]} on Kali`;
+    if ((m = s.match(/^kali:(scan|ping|web|seen):(.+)$/))) return `${m[2]} (${{ scan: 'nmap scan', ping: 'ping', web: 'web page', seen: 'sweep' }[m[1]]})`;
+    if ((m = s.match(/^kali:(dns|whois):(.+)$/))) return `${m[1] === 'dns' ? 'the DNS lookup of' : 'whois for'} ${m[2]}`;
+    if ((m = s.match(/^kali:pcap:(.+)$/))) return `the capture ${window.KALI ? KALI.tilde(m[1]) : m[1]}`;
+    if (s === 'kali:sweep') return 'a network sweep';
+    if (s === 'kali:ip') return 'the VM network settings';
+    if (s === 'kali:scope') return 'scope.txt';
     return SEC.nameOf(w, id) || s.replace(/^[gc]:/, '');
   }
   const targetsOf = (t, w) => typeof t.targets === 'function' ? t.targets(w) : (t.targets || []);
@@ -1069,6 +1391,15 @@
         else add(`Changed ${gn}.`);
         continue;
       }
+      if (k === 'kali') {
+        if (a === 'file') {
+          const p = window.KALI ? KALI.tilde(id.slice(10)) : id.slice(10);
+          if (e.op === 'create') add(`On Kali: made ${p}.`);
+          else if (e.op === 'delete') add(`On Kali: deleted ${p}.`);
+          else add(`On Kali: edited ${p}.`);
+        } else add(`On Kali: changed ${n}.`);
+        continue;
+      }
       if (k === 'file' && e.op === 'restore') { add(`Restored ${id.slice(5)} from Previous Versions.`); continue; }
       if (k === 'evt') { add(`Cleared ${n}. (That deletes evidence!)`); continue; }
       if (k === 'pc') {
@@ -1090,6 +1421,19 @@
     }
     if (t.kind === 'walk') { for (const s of t.spots) if (ctx && ctx.walk && ctx.walk.found.includes(s.id)) add(s.opts.find(o => o.ok).label + '.'); }
     if (t.kind === 'call') add('Didn\'t reset anything for an unverified caller. Followed the safe steps.');
+    if (t.term && window.KALI) {
+      const rd = log.filter(e => e.op === 'read' && String(e.id).startsWith('kali:'));
+      const ids = new Set(rd.map(e => String(e.id)));
+      if (ids.has('kali:sweep')) add('On Kali: swept the office network with nmap.');
+      const scans = [...ids].filter(i => i.startsWith('kali:scan:')).map(i => i.slice(10));
+      if (scans.length) add(`On Kali: scanned ${scans.length > 3 ? scans.length + ' devices' : scans.join(', ')} with nmap.`);
+      const hashed = rd.filter(e => String(e.id).startsWith('kali:file:') && /^(sha|md5)/.test(e.d || '')).map(e => KALI.baseOf(String(e.id).slice(10)));
+      if (hashed.length) add(`On Kali: checked the hash of ${[...new Set(hashed)].slice(0, 3).join(', ')}.`);
+      if ([...ids].some(i => i.startsWith('kali:pcap:'))) add('On Kali: read the packet capture with tcpdump.');
+      const dns = [...ids].filter(i => i.startsWith('kali:dns:')).map(i => i.slice(9));
+      if (dns.length) add(`On Kali: looked up ${dns.slice(0, 3).join(', ')}.`);
+      if (!did.length) add('Investigated on Kali without changing anything.');
+    }
     const mods = log.filter(e => e.op !== 'read' && e.op !== 'peek');
     const lastMod = mods.length ? Math.max(...mods.map(e => e.t)) : 0;
     const checked = [...new Set(log.filter(e => e.op === 'read' && e.t >= lastMod).map(e => label(w, e.id)))].slice(0, 4);
@@ -1121,7 +1465,7 @@
   const isCodeLine = c => /^(\$|[A-Z][a-z]+-[A-Z]|gpupdate)/.test(c);
   function quickFor(t) { return t.quick || (t.lesson && t.lesson.check || []).filter(isCodeLine); }
   // The job you have while doing ticket i (and what you get promoted to at the end).
-  function jobAt(i) { const t = LIST[i]; return t ? CHAPTERS[t.ch - 1].job : 'Security Engineer'; }
+  function jobAt(i) { const t = LIST[i]; return t ? CHAPTERS[t.ch - 1].job : 'Security Architect'; }
 
   window.TICKETS = { CHAPTERS, LIST, JOBS, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx };
 })();

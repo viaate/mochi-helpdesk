@@ -306,6 +306,7 @@
     'hklm\\software\\policies\\microsoft\\windows defender!disableantispyware': v => ['DisableAntiSpyware', Number(v) ? { state: 'Enabled' } : { state: 'Disabled' }],
     'hklm\\software\\policies\\microsoft\\windows defender\\real-time protection!disablerealtimemonitoring': v => ['DisableRealtimeMonitoring', Number(v) ? { state: 'Enabled' } : { state: 'Disabled' }],
     'hklm\\software\\microsoft\\windows\\currentversion\\policies\\explorer!nodrivetypeautorun': v => ['NoAutorun', Number(v) ? { state: 'Enabled', opts: { drives: 'All drives' } } : { state: 'Disabled' }],
+    'hklm\\software\\policies\\microsoft\\windows nt\\terminal services!fdenytsconnections': v => ['AllowRDP', Number(v) ? { state: 'Disabled' } : { state: 'Enabled' }],
   };
   def('Set-GPRegistryValue', { params: { Name: P('string', 0), Key: P('string'), ValueName: P('string'), Type: P('string'), Value: P('any') },
     syn: "Set-GPRegistryValue -Name <GPO> -Key <HKLM\\...> -ValueName <name> -Type DWord -Value <n>", desc: 'Sets a registry-based policy inside a GPO (most Administrative Templates are registry values).',
@@ -314,7 +315,7 @@
       const w = W(ctx); const x = needGpo(w, a);
       const k = lc(String(a.Key || '').replace(/^hkey_local_machine/i, 'HKLM').replace(/\\+$/, '') + '!' + (a.ValueName || ''));
       const m = REG[k];
-      if (!m) throw new PSError('That registry value isn\'t one this practice domain understands.', 'NotImplemented', 'Known: ...\\RemovableStorageDevices Deny_All, ...\\Policies\\System InactivityTimeoutSecs. Or use the Group Policy Management Editor.');
+      if (!m) throw new PSError('That registry value isn\'t one this practice domain understands.', 'NotImplemented', 'Known: ...\\RemovableStorageDevices Deny_All, ...\\Policies\\System InactivityTimeoutSecs, ...\\Windows NT\\Terminal Services fDenyTSConnections. Or use the Group Policy Management Editor.');
       const [key, val] = m(a.Value);
       SEC.gpSet(w, x, key, val, 'ps');
       const v = { DisplayName: x.name, DomainName: A.DOMAIN, Id: gid(x), GpoStatus: STATUS[x.status] }; hide(v, '__ad', true); return [v];

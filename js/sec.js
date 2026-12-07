@@ -488,7 +488,8 @@ Service Account:  LocalSystem` },
   // Is a port reachable from ip through an enabled allow rule (and not blocked)?
   function fwAllows(w, ip, port) {
     if (fwBlocks(w, ip, 'in', port)) return false;
-    return w.fw.rules.some(r => r.enabled && r.dir === 'in' && r.action === 'Allow' && addrCovers(r.remoteAddr, ip) && (r.localPort === 'Any' || portList(r.localPort).includes(String(port))));
+    // ICMP/IGMP rules have no ports, so they never open a TCP or UDP port.
+    return w.fw.rules.some(r => r.enabled && r.dir === 'in' && r.action === 'Allow' && /^(Any|TCP|UDP)$/i.test(r.protocol || 'Any') && addrCovers(r.remoteAddr, ip) && (r.localPort === 'Any' || portList(r.localPort).includes(String(port))));
   }
   const fwRule = (w, id) => w.fw.rules.find(r => r.id === id) || null;
   function fwAdd(w, spec, by) {
@@ -771,6 +772,9 @@ Service Account:  LocalSystem` },
       explain: 'If you enable this policy setting, Microsoft Defender Antivirus does not run and will not scan computers for malware.\n\nAttackers love to turn this on. It should almost always be Not Configured.' },
     { key: 'DisableRealtimeMonitoring', name: 'Turn off real-time protection', kind: 'adm', path: ADM.concat('Windows Components', 'Microsoft Defender Antivirus', 'Real-time Protection'),
       explain: 'If you enable this policy setting, real-time protection is turned off and Defender only finds malware during scans. Keep it Not Configured or Disabled.' },
+    { key: 'AllowRDP', name: 'Allow users to connect remotely by using Remote Desktop Services', kind: 'adm', path: ADM.concat('Windows Components', 'Remote Desktop Services', 'Remote Desktop Session Host', 'Connections'),
+      explain: 'This policy setting allows you to configure remote access to computers by using Remote Desktop Services.\n\nIf you enable this policy setting, users who are members of the Remote Desktop Users group on the target computer can connect remotely to the target computer by using Remote Desktop Services.\n\nIf you disable this policy setting, users cannot connect remotely to the target computer by using Remote Desktop Services. The target computer will maintain any current connections, but will not accept any new incoming connections.\n\nKiwi: laptops almost never need Remote Desktop switched on. An open RDP port is a favorite door for attackers. Disable it here and IT can still help with Quick Assist.',
+      reg: 'HKLM\\Software\\Policies\\Microsoft\\Windows NT\\Terminal Services!fDenyTSConnections' },
     { key: 'NoLockScreenCamera', name: 'Prevent enabling lock screen camera', kind: 'adm', path: ADM.concat('Control Panel', 'Personalization'), explain: 'Turns off the camera button on the lock screen.' },
     { key: 'ForceScreenSaver', name: 'Enable screen saver', kind: 'adm', path: UADM.concat('Control Panel', 'Personalization'), explain: 'Turns the screen saver on for the people this policy applies to.' },
     { key: 'ScreenSaverIsSecure', name: 'Password protect the screen saver', kind: 'adm', path: UADM.concat('Control Panel', 'Personalization'), explain: 'People must sign in again when the screen saver ends.' },

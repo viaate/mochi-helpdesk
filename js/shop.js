@@ -149,6 +149,18 @@
         { q: 'Which vulnerability should usually be patched first?', opts: ['A critical one being exploited, on an internet-facing server', 'A low one on an offline test laptop', 'A medium one in an unused app', 'Whichever was found most recently'], why: 'Prioritize by severity, active exploitation and exposure. Internet-facing and exploited goes to the front.' },
         { q: 'What does an EDR tool do?', opts: ['Records and responds to suspicious activity on endpoints', 'Blocks spam email only', 'Hands out IP addresses', 'Backs up databases'], why: 'Endpoint Detection and Response watches processes, files and connections on PCs and servers, and can isolate them.' },
       ] },
+    { id: 'linuxplus', name: 'CompTIA Linux+', short: 'L+', price: 600, color: '#2f9e6e', icon: badge('#2f9e6e', 'L+'), job: 'Linux admin, threat hunter, security engineer',
+      about: 'Linux from the command line: files and permissions, users, processes, networking, and keeping Linux systems secure.',
+      qs: [
+        { q: 'Which command shows hidden files (names starting with a dot) too?', opts: ['ls -a', 'ls -h', 'cat -a', 'pwd -a'], why: 'ls -a lists all files. Linux hides any name that starts with a dot, like .bashrc.' },
+        { q: 'What does ~ mean in a Linux path?', opts: ['Your home folder, like /home/kali', 'The root of the disk', 'The folder above this one', 'The trash'], why: '~ is short for your home folder. / is the root, .. is the folder above.' },
+        { q: 'What is the difference between > and >>?', opts: ['> replaces the file, >> adds to the end', '> adds to the end, >> replaces the file', 'They do the same thing', '>> deletes the file'], why: 'A single > overwrites the file, so use >> when you want to keep what was there.' },
+        { q: 'What does the pipe | do in cat log.txt | grep error?', opts: ['Sends cat\'s output into grep as its input', 'Runs both commands at the same time on different files', 'Saves the output to a file named grep', 'Makes the command run as root'], why: 'A pipe feeds one command\'s output into the next one. You can chain as many as you like.' },
+        { q: 'What does chmod 600 notes.txt do?', opts: ['Only the owner can read and write it', 'Everyone can read and write it', 'It deletes the file after 600 seconds', 'It makes the file a program'], why: '6 is read+write for the owner, then 0 for the group and 0 for everyone else.' },
+        { q: 'Why use sudo instead of always signing in as root?', opts: ['You only get root power for the one command that needs it, and it\'s logged', 'sudo is faster', 'root can\'t run commands', 'sudo turns off the firewall'], why: 'Least privilege: work as a normal user and borrow root only when needed. sudo also records who did what.' },
+        { q: 'Which command shows which ports are listening on this Linux computer?', opts: ['ss -tulpn', 'ls -ports', 'ping -l', 'cd /ports'], why: 'ss (or the older netstat) lists open sockets. -t TCP, -u UDP, -l listening, -p the program, -n numbers.' },
+        { q: 'How do you check that a download wasn\'t changed?', opts: ['Compare its sha256sum with the hash the official site publishes', 'Check that the file name looks right', 'See if the file is big', 'Open it and see what happens'], why: 'A matching SHA-256 hash means it\'s exactly the file the publisher made. Names are easy to fake.' },
+      ] },
   ];
 
   // Kiwi's pop quiz (the whiteboard in the open office). One question after each ticket.

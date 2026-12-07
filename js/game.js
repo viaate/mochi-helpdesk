@@ -77,6 +77,10 @@
   const kindOf = t => (t && t.kind) || 'dc';
   const walkOn = () => { if (!S) return false; const t = cur(); return !!(t && t.kind === 'walk' && S.phase === 'active' && S.walk); };
   const socOpen = () => !!S && (S.ti >= TK.idx('t19') || S.final);
+  // Every ticket done and Kiwi's last talk heard. (S.final alone is from the old 27-ticket ending: those players get chapters 10-12.)
+  const allDone = () => !!(S && S.final && S.fin >= 2);
+  // The Kali Linux VM switches on in chapter 10.
+  const kaliOn = () => !!S && (S.ti >= TK.idx('t28') || allDone());
   const npcName = id => (NPCS.find(n => n.id === id) || { name: 'Kiwi' }).name;
   // Coworker PCs you can sit at, and where they are in the office.
   const PCS = {
@@ -218,7 +222,7 @@
       else if (kind === 'pc') text = `Ticket #${t.num}: fix ${t.machine}, ${t.where}`;
       else if (kind === 'walk') { const f = S.walk ? S.walk.found.length : 0, n = t.spots.length; text = f >= n ? `All ${n} risks fixed! Go tell Kiwi in the IT room.` : S.walk && S.walk.arrow ? `Security walk: ${f} of ${n} fixed. Follow the pink arrow!` : `Security walk: ${f} of ${n} risks fixed. Stuck? Press Guide (L) for a hint.`; }
       else text = `Ticket #${t.num}: fix it at your computer in the IT room`;
-    } else if (!S.final) { ch = 'All tickets done!'; text = 'Kiwi wants to see you in the IT room'; }
+    } else if (!allDone()) { ch = 'All tickets done!'; text = 'Kiwi wants to see you in the IT room'; }
     else { ch = 'Free play'; text = 'Start a shift from the menu (Esc) for bonus tickets, or practice at your desk.'; }
     $('#q-ch').textContent = ch; $('#q-text').textContent = text;
     $('#guide-btn').hidden = !(t && S.phase === 'active');
@@ -237,7 +241,7 @@
       n.bubble = null;
       if (t && n.id === t.npc && kind !== 'walk') n.bubble = S.phase === 'todo' ? '!' : '...';
       if (t && kind === 'walk' && n.id === 'kiwi') n.bubble = S.phase === 'todo' || walkDone ? '!' : '...';
-      if (!t && !S.final && n.id === 'kiwi') n.bubble = '!';
+      if (!t && !allDone() && n.id === 'kiwi') n.bubble = '!';
     }
     const props = doneId('t8') ? [{ k: 'postcard', x: 29, y: 16, visible: true, solid: true, id: 'postcard' }] : [];
     if (walkOn()) for (const s of t.spots) if (!S.walk.found.includes(s.id)) props.push(Object.assign({}, s.prop, { id: 'spot:' + s.id, visible: true, solid: true }));
@@ -280,7 +284,7 @@
       const extra = n.id === 'kiwi' ? [{ who, text: 'Want to see the lesson again?', choices: [{ label: 'Yes please', then: () => showLesson(t) }, { label: 'No, I\'ve got this' }] }] : [];
       return say(t.waiting.map(x => ({ who, text: x })).concat(extra));
     }
-    if (n.id === 'kiwi' && !t && !S.final) return finale();
+    if (n.id === 'kiwi' && !t && !allDone()) return finale();
     if (n.id === 'kiwi' && t && S.phase === 'active') return say([{ who, text: 'Stuck? That\'s normal. Want to see the lesson again?', choices: [{ label: 'Yes please', then: () => showLesson(t) }, { label: 'No thanks' }] }]);
     const lines = n.chat;
     S.talks[n.id] = ((S.talks[n.id] || 0) + 1);
@@ -306,12 +310,14 @@
   function finale() {
     say(['Hoo hoo hoo! {name}, look at you. You finished EVERY ticket in the queue.',
       'Lockouts and new hires. Malware on the kitchen PC. Phishing, a scam call, a password spray, a rogue admin, Group Policy... and you beat ransomware.',
-      'You started as our intern. Now you know how the whole thing fits together, and how to make it safer.',
-      'So Marsha and I have a little surprise. Mochi Co. needs a Security Engineer: someone who designs the defenses so the next attack fails.',
+      'Then Kali Linux: a camera on the fridge, a fake download, open doors on DC01, a file full of clues, a beacon hiding in the packets... and a Capture the Flag!',
+      'You started as our intern. Now you can see the whole picture: every account, every computer, every port, every packet.',
+      'So Marsha and I have a surprise. Mochi Co. needs a Security Architect: someone who designs how ALL of it stays safe, so the next attack fails before it starts.',
       'Want more practice? Open the menu and start a shift: random tickets from the whole game, for bonus XP. Hoo!']
       .map(x => ({ who: 'Kiwi', text: x })), () => {
-      S.final = true; S.grad = true; save(true);
-      promote('Security Engineer', () => toast('Sticker earned: Mochi Co. Legend!'));
+      const first = !S.final;
+      S.final = true; S.fin = 2; S.grad = true; save(true);
+      promote('Security Architect', () => { if (first) toast('Sticker earned: Mochi Co. Legend!'); });
     });
   }
   // A promotion card: what the job is, what you'd use, and the real certifications people get for it.
@@ -330,9 +336,14 @@
     if (!S || S.ti >= TK.LIST.length) { if (after) after(); return; }
     const nj = TK.jobAt(S.ti);
     if (S.job === nj) { if (after) after(); return; }
+    if (S.final && nj === 'Threat Hunter' && S.job === 'Security Engineer') {
+      return say([{ who: 'Kiwi', text: 'Hoo! {name}! Guess what: there are new tickets. Chapters 10, 11 and 12!' },
+        { who: 'Kiwi', text: 'Marsha is starting a threat hunting team, and you\'re on it. Threat hunters go looking for trouble before any alarm goes off.' },
+        { who: 'Kiwi', text: 'And you get a brand new tool: a Kali Linux virtual machine on DC01. Come find me in the IT room!' }], () => promote(nj, after));
+    }
     if (!S.job && S.ti > 0) {
-      return say([{ who: 'Kiwi', text: 'Hoo! {name}! Mochi Co. is growing, and so are you. There are new tickets: chapters 5 to 9, all the way up to real security work.' },
-        { who: 'Kiwi', text: 'New jobs mean new tools: Task Manager, Windows Security, Event Viewer, the firewall, Group Policy... I\'ll teach you each one.' }], () => promote(nj, after));
+      return say([{ who: 'Kiwi', text: 'Hoo! {name}! Mochi Co. is growing, and so are you. There are new tickets: chapters 5 to 12, all the way up to real security work.' },
+        { who: 'Kiwi', text: 'New jobs mean new tools: Task Manager, Windows Security, Event Viewer, the firewall, Group Policy, even a Kali Linux VM... I\'ll teach you each one.' }], () => promote(nj, after));
     }
     promote(nj, after);
   }
@@ -449,6 +460,11 @@
     const one = lines.length === 1 && isCode(lines[0]);
     return `<div class="code"><pre>${esc(lines.join('\n'))}</pre><button class="copy" type="button">Copy</button>${paste && one ? '<button class="topsh" type="button">Paste in PowerShell</button>' : ''}</div>`;
   }
+  // Steps can hold `code` in backticks: shown as code. On the PC's wiki a click puts it at the Kali prompt.
+  function stepHTML(s, paste) {
+    return String(s).split(/`([^`]+)`/).map((p, i) => !(i % 2) ? esc(p)
+      : paste ? `<button type="button" class="shc" data-kali="${esc(p)}">${esc(p)}</button>` : `<code class="shc">${esc(p)}</code>`).join('');
+  }
   function ticketBox(t) {
     return `<div class="tbox"><p class="tfrom"><b>Ticket #${t.num}</b> from ${esc(t.from)}</p><p class="tbody">"${esc(t.body)}"</p>
       <p class="tneed">What's needed</p><ul>${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
@@ -458,10 +474,10 @@
     const checkCode = L.check.filter(isCode), checkText = L.check.filter(c => !isCode(c));
     return `${L.why.map(p => `<p>${esc(p)}</p>`).join('')}
       <dl class="words">${L.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
-      <div class="ways${L.ps.length ? '' : ' one'}"><section><h3>${t.kind === 'walk' || t.kind === 'call' ? 'What to do' : `The clicky way (${esc(L.guiLabel || 'AD Users and Computers')})`}</h3><ol>${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
-      ${L.ps.length ? `<section><h3>The typey way (PowerShell)</h3>${codeBlock(L.ps)}</section>` : ''}</div>
-      <section class="checkit"><h3>Check your work</h3>${checkCode.length ? codeBlock(checkCode) : ''}${checkText.map(p => `<p>${esc(p)}</p>`).join('')}</section>
-      ${L.note ? `<p class="note">\u2661 ${esc(L.note)}</p>` : ''}`;
+      <div class="ways${L.ps.length ? '' : ' one'}"><section><h3>${t.kind === 'walk' || t.kind === 'call' ? 'What to do' : t.term ? `Step by step (${esc(L.guiLabel)})` : `The clicky way (${esc(L.guiLabel || 'AD Users and Computers')})`}</h3><ol>${L.gui.map(s => `<li>${stepHTML(s)}</li>`).join('')}</ol></section>
+      ${L.ps.length ? `<section><h3>${t.term ? 'Or type the Windows part (PowerShell)' : 'The typey way (PowerShell)'}</h3>${codeBlock(L.ps)}</section>` : ''}</div>
+      <section class="checkit"><h3>Check your work</h3>${checkCode.length ? codeBlock(checkCode) : ''}${checkText.map(p => `<p>${stepHTML(p)}</p>`).join('')}</section>
+      ${L.note ? `<p class="note">\u2661 ${stepHTML(L.note)}</p>` : ''}`;
   }
   function showLesson(t, after) {
     const m = modal(`<div class="lesson">
@@ -474,6 +490,8 @@
   document.addEventListener('click', e => {
     const ps = e.target.closest('.topsh');
     if (ps) { pasteToPs(ps.parentElement.querySelector('pre').textContent); return; }
+    const kb = e.target.closest('[data-kali]');
+    if (kb) { pasteToKali(kb.dataset.kali); return; }
     const b = e.target.closest('.copy'); if (!b) return;
     const txt = b.previousElementSibling.textContent;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1400); }, () => { b.textContent = 'Select it'; });
@@ -483,7 +501,7 @@
   // DC01 is the server in the IT room. Each coworker PC you sit at (BAKERY-PC-01...) gets its own desktop and apps.
   const CON = { open: false, mode: null, t: null, machine: 'DC01', desks: {}, appIds: {}, desk: null, aduc: null, ps: null, practice: null, busy: false, pending: null,
     hist: [], hi: 0, psFresh: true, inst: {}, wikiEls: {}, lastInput: null, ans: null };
-  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; return w ? SEC.ensure(w) : w; };
+  const conWorld = () => { const w = CON.mode === 'ticket' ? S.world : CON.mode === 'practice' ? CON.practice.world : S.sandbox; if (w) { SEC.ensure(w); if (window.KALI) window.KALI.ensure(w); } return w; };
   const conStart = () => CON.mode === 'practice' ? CON.practice.start : S.start;
   // Redraw every open app on this PC (after PowerShell or another app changed something).
   function renderApps(except) {
@@ -500,16 +518,21 @@
   const onChanged = () => { if (CON.mode !== 'practice') save(); };
   const ADMIN_PROMPT = 'PS C:\\Users\\Administrator> ';
   // Every tool is on DC01's desktop from the start, like a real server. Coworker PCs get the PC tools.
-  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
+  const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali'], PC_EXTRA = ['taskmgr', 'settings', 'winsec'];
   const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
+  const appOn = id => id !== 'kali' || kaliOn();
+  // Apps that aren't switched on yet stay off the desktop and the Start menu (search still finds them, with a note).
+  function syncLocked(root) { if (root) root.querySelectorAll('.w11-dicon[data-app], .w11-grid [data-app]').forEach(b => { if (DC_EXTRA.includes(b.dataset.app)) b.hidden = !appOn(b.dataset.app); }); }
   function extraApp(id, machine) {
     const x = window.APPS_EXTRA[id], key = machine + '|' + id;
     return { id, title: x.title, short: x.short, icon: x.icon, size: x.size || [0.8, 0.8], kind: x.kind || 'App', keywords: x.keywords || [], desktop: !x.hidden, hidden: !!x.hidden, searchable: x.searchable,
       mount: (el, d) => {
         CON.inst[key] = x.mount(el, { world: conWorld, changed: () => { onChanged(); renderApps(id); }, layer: d.layer, popup: box => d.own(id, box), close: () => d.close(id),
-          open: (a, arg) => d.open(a, arg), help: page => d.open('wiki', page || 'tools'), machine, pc: () => conWorld().pcs[machine], toast });
+          open: (a, arg) => d.open(a, arg), help: page => d.open('wiki', page || 'tools'), machine, pc: () => conWorld().pcs[machine], toast,
+          setTitle: t => d.setTitle(id, t), unlocked: () => appOn(id) });
       },
       onOpen: arg => { const api = CON.inst[key]; if (api && api.onOpen) api.onOpen(arg); },
+      onFocus: () => { const api = CON.inst[key]; if (api && api.onFocus) api.onFocus(); },
       onClose: () => { const api = CON.inst[key]; if (api && api.closeDialogs) api.closeDialogs(); } };
   }
   const wikiApp = () => ({ id: 'wiki', title: 'Mochi IT Wiki', icon: window.DESK.ICONS.wiki, desktop: true, size: [0.8, 0.88], kind: 'Website',
@@ -533,6 +556,7 @@
   function recFor(machine) {
     const t = CON.t, rec = t ? [{ app: 'wiki', arg: 'ticket', title: `Ticket #${t.num} guide`, sub: t.lesson.title }] : [];
     if (machine !== 'DC01') return rec.concat([{ app: 'wiki', arg: 'tools', title: 'Tools guide', sub: 'Mochi IT Wiki' }]);
+    if (t && t.term) return rec.concat([{ app: 'wiki', arg: 'linux', title: 'Linux cheat sheet', sub: 'Mochi IT Wiki' }, { app: 'wiki', arg: 'kali', title: 'Kali Linux guide', sub: 'Mochi IT Wiki' }]);
     return rec.concat([{ app: 'wiki', arg: 'cmdlets', title: 'PowerShell cheat sheet', sub: 'Mochi IT Wiki' }, { app: 'wiki', arg: 'tools', title: 'Tools guide', sub: 'Mochi IT Wiki' }]);
   }
   function showDesk(machine) {
@@ -552,13 +576,14 @@
     // One screen at a time (the DC01 root may still be an empty placeholder).
     document.querySelectorAll('#console .screen > .w11-root').forEach(r => { r.hidden = r !== d.root; });
     CON.desk = d.api;
+    if (machine === 'DC01') syncLocked(d.root);
     WIKI.el = CON.wikiEls[machine] || null;
     $('#console .bezel .brand').textContent = `mochi\u2661book \u00b7 ${machine}`;
   }
   function syncUnlocks() {
     const d = CON.desks.DC01; if (!d || CON.machine !== 'DC01') return;
     const seen = S.seenApps || (S.seenApps = []);
-    const fresh = DC_EXTRA.filter(id => hasApp(id) && !window.APPS_EXTRA[id].hidden && !seen.includes(id));
+    const fresh = DC_EXTRA.filter(id => hasApp(id) && !window.APPS_EXTRA[id].hidden && appOn(id) && !seen.includes(id));
     if (fresh.length && (seen.length || S.ti > 0)) {
       seen.push(...fresh); save();
       setTimeout(() => toast(`New on your desktop: ${fresh.map(id => window.APPS_EXTRA[id].short || window.APPS_EXTRA[id].title).join(', ')}`), 500);
@@ -700,6 +725,13 @@
       i.value = txt; if (CON.syncInput) CON.syncInput(); i.focus(); i.setSelectionRange(txt.length, txt.length);
     }, 80);
     toast('It\'s at the PowerShell prompt. Read it, then press Enter.');
+  }
+  // Click a command in a Kali guide: it goes to the Kali prompt, ready for Enter.
+  function pasteToKali(txt) {
+    if (!CON.open || CON.machine !== 'DC01' || !kaliOn()) { copyText(txt).then(() => toast('Copied! Paste it with Ctrl+V.'), () => {}); return; }
+    CON.desk.open('kali');
+    setTimeout(() => { const api = CON.inst['DC01|kali']; if (api && api.paste) api.paste(txt, true); }, 80);
+    toast(/[A-Z]{4,}/.test(txt) ? 'It\'s at the Kali prompt. Swap the CAPITAL word for the real thing, then press Enter.' : 'It\'s at the Kali prompt. Read it, then press Enter.');
   }
   // One click: look at everything the ticket needs and show it. It counts as checking your work.
   async function quickCheck() {
@@ -1011,7 +1043,7 @@
       if (k === 'home') wikiGo('home');
     });
   }
-  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer'];
+  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali'];
   function wikiGo(page, noHist) {
     if (!WIKI.el) return;
     if (!noHist && page !== WIKI.page) { WIKI.back.push(WIKI.page); WIKI.fwd = []; }
@@ -1023,7 +1055,7 @@
     WIKI.el.querySelector('.wk-page').scrollTop = 0;
     const t = CON.t;
     WIKI.el.querySelector('.wk-nav').innerHTML = `<p class="wk-brand">Mochi IT Wiki \u2661</p>
-      ${[['home', 'Home'], ['ticket', t ? `Current ticket #${t.num}` : 'Current ticket'], ['guides', 'All ticket guides'], ['aduc', 'Using AD Users and Computers'], ['tools', 'Tools guide'], ['cmdlets', 'PowerShell cheat sheet'], ['rules', 'Mochi Co. IT rules'], ['careers', 'IT careers']]
+      ${[['home', 'Home'], ['ticket', t ? `Current ticket #${t.num}` : 'Current ticket'], ['guides', 'All ticket guides'], ['aduc', 'Using AD Users and Computers'], ['tools', 'Tools guide'], ['cmdlets', 'PowerShell cheat sheet']].concat(kaliOn() ? [['linux', 'Linux cheat sheet']] : [], [['rules', 'Mochi Co. IT rules'], ['careers', 'IT careers']])
         .map(([k, l]) => `<a href="#" data-go="${k}" class="${[page === k || (k === 'guides' && page.startsWith('guide:')) || (k === 'tools' && TOOL_SECS.includes(page)) ? 'on' : '', k === 'ticket' && t ? 'cur' : ''].join(' ')}">${esc(l)}</a>`).join('')}`;
     if (p.anchor) { const a = WIKI.el.querySelector(`#wk-${p.anchor}`); if (a) a.scrollIntoView({ block: 'start' }); }
     WIKI.el.querySelector('[data-wk=back]').disabled = !WIKI.back.length;
@@ -1047,15 +1079,15 @@
       ${current ? '' : `<div class="wk-note"><p class="wk-from"><b>#${t.num}</b> from ${esc(t.from)}</p><p class="wk-body">"${esc(t.body)}"</p>
         <p class="wk-needh">What's needed</p><ul class="wk-needs">${t.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`}
       <h2 class="wk-h"><span>1</span>${t.kind === 'walk' || t.kind === 'call' ? 'What to do' : 'Fix it'}</h2>
-      ${psSteps.length ? `<div class="wk-ways" role="tablist"><button data-way="gui" role="tab" class="${gw === 'gui' ? 'on' : ''}">Clicky way<small>${esc(L.guiLabel || 'AD Users and Computers')}</small></button><button data-way="ps" role="tab" class="${gw === 'ps' ? 'on' : ''}">Typey way<small>PowerShell</small></button></div>` : ''}
-      <div class="wk-way${gw === 'gui' ? '' : ' hide'}" data-pane="gui"><ol class="wk-steps">${L.gui.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-        ${openBtn}</div>
+      ${psSteps.length ? `<div class="wk-ways" role="tablist"><button data-way="gui" role="tab" class="${gw === 'gui' ? 'on' : ''}">${t.term ? 'Step by step' : 'Clicky way'}<small>${esc(L.guiLabel || 'AD Users and Computers')}</small></button><button data-way="ps" role="tab" class="${gw === 'ps' ? 'on' : ''}">${t.term ? 'Windows part, typed' : 'Typey way'}<small>PowerShell</small></button></div>` : ''}
+      <div class="wk-way${gw === 'gui' ? '' : ' hide'}" data-pane="gui"><ol class="wk-steps">${L.gui.map(s => `<li>${stepHTML(s, true)}</li>`).join('')}</ol>
+        ${t.term ? '<p class="wk-hint">Click a dark command to put it at the Kali prompt, then press Enter.</p>' : ''}${openBtn}</div>
       ${psSteps.length ? `<div class="wk-way${gw === 'ps' ? '' : ' hide'}" data-pane="ps"><ol class="wk-steps">${psSteps.map(s => `<li>${s.label ? `<p class="wk-sub">${esc(s.label)}</p>` : ''}${codeBlock([s.code], true)}</li>`).join('')}</ol>
         <p class="wk-hint">Press <b>Paste in PowerShell</b>, read the line, then press Enter. (Or Copy, click in PowerShell and press Ctrl+V.)</p>
         <button class="wk-open" data-app="ps">Open PowerShell</button></div>` : ''}
-      <h2 class="wk-h"><span>2</span>Check your work</h2><div class="wk-check">${t.kind === 'walk' || t.kind === 'call' ? '' : '<p>Fastest: press <b>Check my work</b> on the sticky note. It looks at everything for you.</p>'}${checkCode.length ? codeBlock(checkCode, true) : ''}${checkText.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+      <h2 class="wk-h"><span>2</span>Check your work</h2><div class="wk-check">${t.kind === 'walk' || t.kind === 'call' ? '' : '<p>Fastest: press <b>Check my work</b> on the sticky note. It looks at everything for you.</p>'}${checkCode.length ? codeBlock(checkCode, true) : ''}${checkText.map(p => `<p>${stepHTML(p, true)}</p>`).join('')}</div>
       <h2 class="wk-h"><span>3</span>Resolve the ticket</h2><p class="wk-plain">${t.kind === 'walk' ? 'Tell Kiwi when you have found them all.' : t.kind === 'call' ? 'Finish the call on the phone.' : 'Press <b>Resolve ticket</b> on the sticky note. If it asks what you found, pick the answers. The grader checks everything and writes the ticket note for you.'}</p>
-      ${L.note ? `<p class="wk-tip"><b>Kiwi's tip</b> ${esc(L.note)}</p>` : ''}
+      ${L.note ? `<p class="wk-tip"><b>Kiwi's tip</b> ${stepHTML(L.note, true)}</p>` : ''}
       <details class="wk-more"><summary>Learn more: why it happens and words to know</summary>${L.why.slice(1).map(p => `<p>${esc(p)}</p>`).join('')}
         <dl class="wk-words">${L.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></details>`;
   }
@@ -1091,7 +1123,7 @@
     if (page === 'tools' || TOOL_SECS.includes(page)) {
       const sec = (id, h, open, body, ps) => `<section class="wk-tool" id="wk-${id}"><h2>${h}</h2><p class="wk-opens"><b>Open it:</b> ${open}</p>${body}${ps && ps.length ? `<p class="wk-sub">PowerShell</p>${ps.map(x => codeBlock([x], true)).join('')}` : ''}</section>`;
       return { title: 'Tools guide', path: 'tools', anchor: TOOL_SECS.includes(page) ? page : null, html: `<h1>Tools guide</h1><p>Every window you use at Mochi Co. is a copy of the real one in Windows 11 or Windows Server, so all of this works at a real job too.</p>
-        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
+        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
         sec('taskmgr', 'Task Manager', 'press <b>Ctrl+Shift+Esc</b>, or right-click the taskbar and choose <b>Task Manager</b>.',
           `<ul><li><b>Processes</b> shows what's running. Click the <b>CPU</b> or <b>Memory</b> column to sort, so the hungriest thing is on top.</li><li>Right-click a process and choose <b>End task</b> to stop it now. It may come back at the next restart.</li><li><b>Startup apps</b> lists what starts when you sign in. Right-click and <b>Disable</b> to stop it starting. Look at the <b>Command line</b> column: a weird folder like AppData\\Temp is a red flag.</li><li>Watch for look-alike names: <code>svch0st.exe</code> (a zero) is not the real <code>svchost.exe</code>.</li></ul>`) +
         sec('settings', 'Settings: Apps', 'Start > <b>Settings</b> > <b>Apps</b> > <b>Installed apps</b>.',
@@ -1115,10 +1147,20 @@
           ['Get-GPO -All | Format-Table DisplayName, GpoStatus', 'Get-GPInheritance -Target "OU=Laptops,OU=Workstations,OU=Mochi Co,DC=mochi,DC=local"', 'Get-ADDefaultDomainPasswordPolicy']) +
         sec('explorer', 'File Explorer and backups', 'press <b>Windows key + E</b>, or click the folder on the taskbar.',
           `<ul><li><b>This PC</b> lists the drives. Mochi Co.'s shared folders live on <b>Data (D:)</b> > <b>Shares</b>.</li><li>Right-click a folder > <b>Properties</b> > <b>Previous Versions</b> shows saved copies (shadow copies). Pick one from <b>before</b> the problem and click <b>Restore</b>.</li><li>Ransomware renames files (like <code>.crumbled</code>) and leaves a ransom note. Restore from backup, then delete the leftovers. Don't pay!</li><li>Backup rule of thumb: <b>3-2-1</b>. 3 copies, on 2 kinds of storage, 1 kept offline or offsite, so ransomware can't reach it.</li></ul>`,
-          ['Get-ChildItem D:\\Shares\\Recipes']) };
+          ['Get-ChildItem D:\\Shares\\Recipes']) +
+        (kaliOn() ? sec('kali', 'Kali Linux (a virtual machine)', 'the <b>Kali Linux</b> icon on DC01\'s desktop. It\'s a whole Linux computer running inside DC01 (address <code>10.0.0.50</code>).',
+          `<p>Security teams use Kali Linux because it comes with hundreds of tools for checking networks, files and traffic. You type commands in the <b>terminal</b>. The <a href="#" data-go="linux">Linux cheat sheet</a> lists every command this VM knows.</p>
+          <ul><li><b>The prompt</b> <code>\u250c\u2500\u2500(kali\u327fkali)-[~]</code> says who you are (kali), which computer (kali) and which folder (<code>~</code> is your home folder, /home/kali).</li><li><b>Tab</b> finishes names, <b>Up arrow</b> repeats, <b>Ctrl+C</b> stops a running command, <b>clear</b> wipes the screen.</li><li><b>Files:</b> <code>ls -la</code> lists everything (dot-files are hidden), <code>cd</code> moves, <code>cat</code> reads, <code>nano</code> edits, <code>rm</code> deletes (no Recycle Bin!).</li><li><b>Search:</b> <code>grep WORD file</code> finds lines. A pipe <code>|</code> feeds one command into the next: <code>strings evidence.bin | grep http</code>.</li><li><b>Hashes:</b> <code>sha256sum file</code> prints a file\'s fingerprint. <code>sha256sum -c list.txt</code> checks files against a list.</li><li><b>Network:</b> <code>ip a</code> (your address), <code>ping</code> (is it up?), <code>nmap -sn 10.0.0.0/24</code> (who\'s on the network), <code>nmap -sV IP</code> (open ports and programs), <code>curl http://IP</code> (read a web page), <code>dig NAME</code> (look up an address).</li><li><b>Packets:</b> <code>tcpdump -r file.pcap -n</code> reads a capture. Add <code>host IP</code> to see one address.</li></ul>
+          <p><b>The rule:</b> only scan what you own or have written permission to test. At Mochi Co. that\'s <code>10.0.0.0/24</code>, and it\'s written down in <code>scope.txt</code>. Scanning other people\'s computers can be against the law, even if you mean well.</p>`) : '') };
+    }
+    if (page === 'linux') {
+      const K = window.KALI, H = (K && K.HELP) || {};
+      return { title: 'Linux cheat sheet', path: 'linux', html: `<h1>Linux cheat sheet</h1><p>Every command the Kali Linux VM on DC01 knows. These are real Linux commands, so they work on any Linux computer (and on a Mac, mostly). Click a dark command to put it at the Kali prompt, swap any CAPITAL words, then press Enter. In the terminal, <code>man ls</code> explains a command and <code>help</code> lists them all.</p>` +
+        (K ? K.GROUPS.map(([g, list]) => `<h2>${esc(g)}</h2><ul class="wk-lnx">${list.filter(c => H[c]).map(c => `<li><button type="button" class="shc" data-kali="${esc(c)} ">${esc(H[c][0])}</button><span>${esc(H[c][1])}</span></li>`).join('')}</ul>`).join('') : '') +
+        `<h2>Handy tricks</h2><ul><li><b>Tab</b> finishes file names. <b>Up arrow</b> brings back your last command.</li><li><code>|</code> (a pipe) sends one command's output into the next: <code>cat inventory.csv | grep Laptop | wc -l</code> counts the laptops.</li><li><code>&gt;</code> saves output to a file (replacing it). <code>&gt;&gt;</code> adds to the end.</li><li><code>~</code> means your home folder, <code>.</code> is this folder, <code>..</code> is the one above.</li><li><code>sudo</code> runs one command as the boss (root). Only use it when a command says it needs root.</li></ul>` };
     }
     if (page === 'careers') {
-      const order = ['Help Desk Intern', 'Help Desk Technician', 'Desktop Support Technician', 'Security Analyst', 'SOC Analyst', 'Systems Administrator', 'Incident Responder', 'Security Engineer'];
+      const order = ['Help Desk Intern', 'Help Desk Technician', 'Desktop Support Technician', 'Security Analyst', 'SOC Analyst', 'Systems Administrator', 'Incident Responder', 'Threat Hunter', 'Security Engineer', 'Digital Forensics Analyst', 'Security Architect'];
       const at = S && S.job ? order.indexOf(S.job) : 0;
       return { title: 'IT careers', path: 'careers', html: `<h1>IT careers</h1><p>Every job in this game is a real job. Most people start on the help desk and grow from there, just like you're doing at Mochi Co.</p>
         <ol class="wk-jobs">${order.map((j, i) => { const J = TK.JOBS[j]; const chs = TK.CHAPTERS.filter(c => c.job === j).map(c => c.n); return `<li class="${i < at ? 'past' : i === at ? 'now' : ''}"><h2>${esc(j)}${i === at ? ' <span class="wk-you">You are here</span>' : ''}</h2>
@@ -1150,7 +1192,7 @@
     }
     return { title: 'Home', path: '', html: `<h1>Mochi IT Wiki</h1><p>Hoo! Everything Kiwi knows, in one place. Open it any time from the desktop or the Start menu.</p>
       ${t ? `<div class="wk-card"><p class="wk-kick">Your current ticket</p><h2>#${t.num}: ${esc(t.title)}</h2><p>From ${esc(t.from)}</p><p><a href="#" data-go="ticket">Open the guide for this ticket \u2192</a></p></div>` : ''}
-      <div class="wk-tiles"><a href="#" data-go="guides"><b>Ticket guides</b><span>Step-by-step for every kind of ticket</span></a><a href="#" data-go="aduc"><b>AD Users and Computers</b><span>Find your way around the console</span></a><a href="#" data-go="tools"><b>Tools guide</b><span>Event Viewer, Firewall, Group Policy, Task Manager and more</span></a><a href="#" data-go="cmdlets"><b>PowerShell cheat sheet</b><span>Every command this server knows</span></a><a href="#" data-go="rules"><b>Mochi Co. IT rules</b><span>Naming, passwords, leavers, phishing, attacks</span></a><a href="#" data-go="careers"><b>IT careers</b><span>Real jobs and certifications, and where you are</span></a></div>` };
+      <div class="wk-tiles"><a href="#" data-go="guides"><b>Ticket guides</b><span>Step-by-step for every kind of ticket</span></a><a href="#" data-go="aduc"><b>AD Users and Computers</b><span>Find your way around the console</span></a><a href="#" data-go="tools"><b>Tools guide</b><span>Event Viewer, Firewall, Group Policy, Task Manager and more</span></a><a href="#" data-go="cmdlets"><b>PowerShell cheat sheet</b><span>Every command this server knows</span></a>${kaliOn() ? '<a href="#" data-go="linux"><b>Linux cheat sheet</b><span>Every command the Kali VM knows</span></a>' : ''}<a href="#" data-go="rules"><b>Mochi Co. IT rules</b><span>Naming, passwords, leavers, phishing, attacks</span></a><a href="#" data-go="careers"><b>IT careers</b><span>Real jobs and certifications, and where you are</span></a></div>` };
   }
 
   // ---------------- coins, Byte Mart, certifications and the pop quiz ----------------
@@ -1224,7 +1266,7 @@
   // On-call pager: where the ticket needs you next.
   function pagerTarget(t, kind) {
     if (!owns('pager')) return null;
-    if (!t) return S.final ? null : { x: 21, y: 4 };
+    if (!t) return allDone() ? null : { x: 21, y: 4 };
     if (S.phase === 'todo') { if (kind === 'call') return { x: 26, y: 5 }; const n = W.npcs.find(x => x.id === t.npc); return n ? { x: n.x, y: n.y } : null; }
     if (kind === 'walk') return S.walk && S.walk.found.length >= t.spots.length ? { x: 21, y: 4 } : null;
     if (kind === 'call') return { x: 26, y: 5 };
@@ -1431,6 +1473,9 @@
     moon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#4a3f6b" stroke="#4a3352" stroke-width="3"/><path d="M38 14a18 18 0 1 0 12 30A15 15 0 0 1 38 14z" fill="#ffe7a3" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="31" cy="34" r="1.8" fill="#4a3352"/><path d="M33 40q3 2 5-1" stroke="#4a3352" stroke-width="2" fill="none"/><circle cx="48" cy="20" r="1.8" fill="#fff"/><circle cx="18" cy="18" r="1.4" fill="#fff"/><circle cx="50" cy="32" r="1.2" fill="#fff"/></svg>',
     scroll: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M20 16h24v30a4 4 0 0 1-4 4H18a4 4 0 0 0 4-4V18a2 2 0 0 0-2-2z" fill="#ffe9c7" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 46h8" stroke="#4a3352" stroke-width="2.5" stroke-linecap="round"/><path d="M27 24h12M27 30h12M27 36h8" stroke="#c9a7d9" stroke-width="2.5" stroke-linecap="round"/><circle cx="40" cy="42" r="4" fill="#ff8fb7" stroke="#4a3352" stroke-width="2"/></svg>',
     shield: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z" fill="#86dcb8" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><path d="M25 31l5 5 9-10" stroke="#4a3352" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    penguin: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#c9f1ff" stroke="#4a3352" stroke-width="3"/><ellipse cx="32" cy="36" rx="14" ry="17" fill="#3d3a52" stroke="#4a3352" stroke-width="2.5"/><ellipse cx="32" cy="39" rx="9" ry="12" fill="#fff"/><circle cx="27.5" cy="29" r="2" fill="#4a3352"/><circle cx="36.5" cy="29" r="2" fill="#4a3352"/><path d="M29 33l3 3 3-3z" fill="#ffb02e" stroke="#4a3352" stroke-width="1.5" stroke-linejoin="round"/><path d="M24 52h6M34 52h6" stroke="#ffb02e" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="36" r="2" fill="#ff8fb7"/><circle cx="40" cy="36" r="2" fill="#ff8fb7"/><path d="M14 14l4 2M50 14l-4 2M32 8v4" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    radar: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><circle cx="32" cy="32" r="20" fill="#2b3f73" stroke="#4a3352" stroke-width="2.5"/><circle cx="32" cy="32" r="13" fill="none" stroke="#5ad1ff" stroke-width="1.6" opacity=".7"/><circle cx="32" cy="32" r="6" fill="none" stroke="#5ad1ff" stroke-width="1.6" opacity=".7"/><path d="M32 32L46 18A20 20 0 0 1 52 32z" fill="#86dcb8" opacity=".85"/><path d="M32 32L46 18" stroke="#86dcb8" stroke-width="2.5" stroke-linecap="round"/><circle cx="42" cy="26" r="2.6" fill="#ff8fb7" stroke="#4a3352" stroke-width="1.2"/><circle cx="24" cy="38" r="2" fill="#ffd77a"/></svg>',
+    magnifier: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M38 38l12 12" stroke="#b48a6a" stroke-width="7" stroke-linecap="round"/><path d="M38 38l12 12" stroke="#4a3352" stroke-width="2" stroke-linecap="round" opacity=".35"/><circle cx="28" cy="28" r="13" fill="#c9f1ff" stroke="#4a3352" stroke-width="3"/><path d="M21 26a8 8 0 0 1 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="26" cy="31" r="2.2" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="27" r="1.6" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="33" r="1.2" fill="#f2b07a"/></svg>',
     hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l5.6 12 13 1.4-9.8 8.8 2.8 12.8L32 40.4 20.4 47l2.8-12.8-9.8-8.8 13-1.4z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="27" cy="31" r="1.8" fill="#4a3352"/><circle cx="37" cy="31" r="1.8" fill="#4a3352"/><path d="M29 36q3 2.5 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
   };
   function openMenu(tab) {
@@ -1455,9 +1500,9 @@
           <div class="stickers certs">${SH.CERTS.map(c => `<figure class="${S.certs[c.id] ? 'got' : ''}">${c.icon}<figcaption>${esc(c.name)}</figcaption></figure>`).join('')}</div>
           <p class="muted">Coins earned so far: <b>${S.earned || 0}</b> · Pop quiz questions answered: <b>${(S.quiz && S.quiz.seen.length) || 0}</b></p>`;
       }
-      if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li></ul>
+      if (i === 2) body.innerHTML = `<div class="help"><h3>Controls</h3><ul><li><b>Walk:</b> arrow keys or WASD${isTouch ? ' (or the pad)' : ''}. Hold Shift to scurry.</li><li><b>Talk / use:</b> Space, Enter or Z${isTouch ? ' (or A)' : ''}.</li><li><b>Ticket guide:</b> L, or the Guide button at the top.</li><li><b>Menu:</b> Esc or M.</li><li><b>On the computer:</b> it works like Windows 11. Open apps from the desktop, taskbar or Start. The IT Wiki has every guide.</li><li><b>PowerShell:</b> Tab completes names, Up arrow repeats, Ctrl+C cancels a question.</li><li><b>Kali Linux</b> (from chapter 10): the same keys, plus Ctrl+C stops a running command and Ctrl+L clears the screen.</li></ul>
         <h3>How a ticket works</h3><ol><li>Talk to a coworker with a <b>!</b> to get their ticket. Some tickets come in on the <b>phone</b> by your desk (it jiggles), and some are a walk around the office.</li><li>Read Kiwi's mini lesson.</li><li>Fix it at the right computer: yours (the pink one in the IT room) for the server, or the coworker's own PC (it sparkles). The IT Wiki opens beside the right app.</li><li>Click the little name chips on the sticky note to paste names, or <b>Paste in PowerShell</b> in the wiki, so you don't have to type everything.</li><li>Press <b>Check my work</b> to look at everything at once, then <b>Resolve ticket</b>. Answer any "what did you find?" questions. The note writes itself.</li><li>Earn stars for fixing it, checking your work, and not touching anything else.</li></ol>
-        <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator and Incident Responder. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
+        <h3>Your career</h3><p>You start as a Help Desk Intern. Each chapter is a real IT or cyber security job: Desktop Support, Security Analyst, SOC Analyst, Systems Administrator, Incident Responder, Threat Hunter, Security Engineer and Digital Forensics Analyst. The wiki's <b>IT careers</b> page lists the real certifications for each one.</p>
         <h3>Mochi Coins and Byte Mart</h3><p>Tickets pay coins: more for every star, a bonus for 3-star streaks, and sometimes a tip. Kiwi's pop quiz board in the office (look for the <b>?</b>) pays coins for right answers. Spend them at <b>Byte Mart</b>, the vending machine in the break room, or press the coin counter at the top: helpful gear, VM checkpoints, real certification exams (+10% coins and XP each), a homelab that earns coins on every ticket, and cute stuff.</p>
         <h3>Shift mode</h3><p>After a few tickets, press <b>Start a shift</b> in the Tickets tab for endless random tickets on a fresh server.</p>
         <h3>Is this a real server?</h3><p>No: DC01 is a pretend Active Directory that runs in your browser, so it's free and needs nothing installed. It copies how the real ActiveDirectory PowerShell module and AD Users &amp; Computers behave, including their real error messages. When you want the real thing, Windows Server 2025 has a free 180-day evaluation you can run in Hyper-V.</p>
