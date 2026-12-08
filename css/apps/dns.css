@@ -1,0 +1,99 @@
+/* dns.css: DNS Manager (apps/dns.js) and the DHCP console (apps/dhcp.js), root .dn-app, classes .dn-. MMC look, like services.css. Every selector starts with .win11 */
+.win11 .dn-app { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; outline: none; background: #fff; color: #1b1b1f; font: 400 12px/18px 'Segoe UI', system-ui, sans-serif; }
+.win11 .dn-app [hidden] { display: none !important; }
+.win11 .dn-app svg { display: block; }
+.win11 .dn-app h2, .win11 .dn-app h3 { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: 0; color: inherit; }
+.win11 .dn-dim { color: #616169; }
+/* menu bar and toolbar */
+.win11 .dn-app .dn-menu { display: flex; gap: 2px; padding: 2px 6px; border-bottom: 1px solid #e6e6e6; background: #fff; }
+.win11 .dn-app .dn-menu button { background: none; border: 0; padding: 3px 8px; font: inherit; color: inherit; border-radius: 3px; min-height: 0; box-shadow: none; }
+.win11 .dn-app .dn-menu button:hover { background: #e5f1fb; }
+.win11 .dn-app .dn-tb { display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #e6e6e6; background: #f7f7f7; }
+.win11 .dn-app .dn-tb button { width: 26px; height: 24px; min-height: 0; padding: 4px; border: 1px solid transparent; background: none; border-radius: 3px; color: #3b4250; box-shadow: none; }
+.win11 .dn-app .dn-tb button:hover:not(:disabled) { background: #e5f1fb; border-color: #cce4f7; }
+.win11 .dn-app .dn-tb button:disabled { opacity: .35; }
+.win11 .dn-app .dn-tb button svg { width: 16px; height: 16px; }
+.win11 .dn-sep { width: 1px; height: 18px; background: #d6d6d6; margin: 0 4px; }
+/* console tree */
+.win11 .dn-body { flex: 1; display: flex; min-height: 0; }
+.win11 .dn-tree { width: 240px; flex: none; border-right: 1px solid #e6e6e6; padding: 4px 2px; background: #fff; overflow: auto; }
+.win11 .dn-dh .dn-tree { width: 250px; }
+.win11 .dn-tn { display: flex; align-items: center; white-space: nowrap; }
+.win11 .dn-app .dn-tw { flex: none; width: 16px; height: 18px; padding: 0; min-height: 0; border: 0; background: none; color: #5f6672; font-size: 10px; line-height: 18px; box-shadow: none; border-radius: 0; }
+.win11 .dn-app .dn-tw:disabled { visibility: hidden; }
+.win11 .dn-app .dn-node { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 4px; border: 1px solid transparent; background: none; font: inherit; color: inherit; text-align: left; min-height: 0; box-shadow: none; border-radius: 0; white-space: nowrap; }
+.win11 .dn-app .dn-node:hover { background: #e5f3ff; }
+.win11 .dn-app .dn-node.on { background: #cce8ff; border-color: #99d1ff; }
+.win11 .dn-node svg, .win11 .dn-nm svg { width: 16px; height: 16px; flex: none; }
+/* results pane */
+.win11 .dn-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.win11 .dn-tblwrap { flex: 1; overflow: auto; min-width: 0; }
+.win11 .dn-tbl { border-collapse: collapse; table-layout: fixed; min-width: 100%; width: max-content; }
+.win11 .dn-tbl th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; font-weight: 400; color: #4c607a; padding: 3px 6px; border-bottom: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; white-space: nowrap; cursor: default; }
+.win11 .dn-tbl th:hover { background: #d9ebf9; }
+.win11 .dn-ar { margin-left: 4px; color: #8a8f98; font-size: 9px; }
+.win11 .dn-tbl td { padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; max-width: 360px; }
+.win11 .dn-tbl tr:hover td { background: #e5f3ff; }
+.win11 .dn-tbl tr.on td { background: #cce8ff; }
+.win11 .dn-tbl tr.dn-empty td, .win11 .dn-tbl tr.dn-empty:hover td { background: none; color: #616169; padding: 18px 10px; text-align: center; white-space: normal; }
+.win11 .dn-nm { display: flex; align-items: center; gap: 5px; }
+.win11 .dn-nm span { overflow: hidden; text-overflow: ellipsis; }
+.win11 .dn-info { flex: 1; overflow: auto; padding: 14px 18px; max-width: 620px; }
+.win11 .dn-info h3 { font-size: 15px; line-height: 20px; font-weight: 600; margin-bottom: 8px; }
+.win11 .dn-info p { margin: 0 0 8px; }
+.win11 .dn-status { flex: none; min-height: 20px; padding: 1px 8px; border-top: 1px solid #e6e6e6; background: #f7f7f7; color: #4b4f58; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* dialogs */
+.win11 .dn-modal, .win11 .dn-mbox { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .08); display: grid; place-items: center; }
+.win11 .dn-mbox { z-index: 7; background: rgba(0, 0, 0, .04); }
+.win11 .dn-modal.dn-clear { background: none; display: block; }
+.win11 .dn-dlg { position: relative; width: min(420px, 92%); max-height: 94%; display: flex; flex-direction: column; background: #f0f0f0; border: 1px solid #8f8f8f; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
+.win11 .dn-dlg.dn-props { width: min(460px, 94%); }
+.win11 .dn-dlg.dn-msg { width: min(400px, 90%); }
+.win11 .dn-dlg header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e0e0e0; }
+.win11 .dn-app .dn-xb { background: none; border: 0; min-height: 0; padding: 0 6px; font: inherit; color: #333; box-shadow: none; border-radius: 0; }
+.win11 .dn-app .dn-xb:hover { background: #e81123; color: #fff; }
+.win11 .dn-dlgb { padding: 12px 14px; overflow: auto; }
+.win11 .dn-dlgb p { margin: 0 0 8px; }
+.win11 .dn-form label { display: block; margin: 0 0 8px; }
+.win11 .dn-form input:not([type]), .win11 .dn-form input[type="number"] { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; font: inherit; padding: 2px 5px; border: 1px solid #adadad; background: #fff; color: #000; border-radius: 0; min-height: 0; }
+.win11 .dn-form input:disabled { background: #f4f4f4; color: #444; border-color: #cfcfcf; }
+.win11 .dn-form .dn-ck { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 6px; }
+.win11 .dn-form .dn-ck input { margin: 3px 0 0; flex: none; }
+.win11 .dn-inrow { display: flex; gap: 8px; align-items: flex-end; }
+.win11 .dn-inrow > input { flex: 1; }
+.win11 .dn-inrow > label { flex: 1; }
+.win11 .dn-dhm > label { flex: 0 0 76px; }
+.win11 .dn-form fieldset { border: 1px solid #d0d0d0; margin: 0 0 10px; padding: 6px 10px 4px; }
+.win11 .dn-form legend { padding: 0 4px; color: #1b4f9c; }
+.win11 .dn-kv { display: flex; gap: 8px; }
+.win11 .dn-kv > span { width: 150px; flex: none; color: #333; }
+.win11 .dn-kv > b { font-weight: 400; }
+.win11 .dn-mini { width: 100%; border-collapse: collapse; margin: 2px 0 10px; background: #fff; border: 1px solid #c8c8c8; }
+.win11 .dn-mini th { text-align: left; font-weight: 400; color: #4c607a; padding: 2px 6px; border-bottom: 1px solid #e0e0e0; }
+.win11 .dn-mini td { padding: 2px 6px; }
+.win11 .dn-stats td:last-child { text-align: right; }
+.win11 .dn-erow { display: flex; gap: 12px; align-items: flex-start; }
+.win11 .dn-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; color: #fff; background: #2f6fd6; }
+.win11 .dn-ic.dn-ic-err { background: #d83b01; font-size: 13px; }
+.win11 .dn-ic.dn-ic-warn { background: #f2b33d; color: #3b2a00; border-radius: 4px; }
+.win11 .dn-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid #e0e0e0; background: #f0f0f0; }
+.win11 .dn-app .dn-btn { min-width: 74px; min-height: 0; padding: 3px 10px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 0; font: inherit; color: #000; box-shadow: none; }
+.win11 .dn-app .dn-btn:hover:not(:disabled) { background: #e5f1fb; border-color: #0078d7; }
+.win11 .dn-app .dn-btn:disabled { color: #a0a0a0; border-color: #cfcfcf; background: #ececec; }
+.win11 .dn-app .dn-btn.dn-pri { border-color: #0078d7; }
+.win11 .dn-ptabs { display: flex; flex-wrap: wrap; gap: 0; padding: 8px 10px 0; }
+.win11 .dn-app .dn-ptabs button { background: #f0f0f0; border: 1px solid #c4c4c4; border-bottom: 0; padding: 2px 10px; margin-right: -1px; font: inherit; color: inherit; min-height: 0; border-radius: 0; box-shadow: none; }
+.win11 .dn-app .dn-ptabs button.on { background: #fff; position: relative; top: 1px; }
+.win11 .dn-pbody { margin: 0 10px 10px; background: #fff; border: 1px solid #c4c4c4; min-height: 260px; }
+/* context menu */
+.win11 .dn-cm { position: absolute; min-width: 200px; background: #f2f2f2; border: 1px solid #ccc; box-shadow: 2px 2px 6px rgba(0, 0, 0, .2); padding: 2px; }
+.win11 .dn-app .dn-cm button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 3px 22px; font: inherit; color: #000; min-height: 0; border-radius: 0; box-shadow: none; }
+.win11 .dn-app .dn-cm button:hover:not(:disabled) { background: #91c9f7; }
+.win11 .dn-app .dn-cm button:disabled { color: #9a9a9a; }
+.win11 .dn-cm hr { border: 0; border-top: 1px solid #d5d5d5; margin: 2px 4px; }
+/* lock splash */
+.win11 .dn-lock { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: #eef0f4; padding: 24px; }
+.win11 .dn-lockcard { max-width: 420px; padding: 28px 30px; background: #fff; border: 1px solid #e1e3e8; border-radius: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .06); font-size: 13px; line-height: 19px; }
+.win11 .dn-lockcard svg { width: 64px; height: 64px; margin: 0 auto 12px; filter: grayscale(.6); opacity: .75; }
+.win11 .dn-lockcard h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin-bottom: 8px; }
+.win11 .dn-lockcard p { margin: 6px 0; }

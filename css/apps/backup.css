@@ -1,0 +1,214 @@
+/* backup.css: Windows Server Backup (wbadmin.msc) and Shared Folders (fsmgmt.msc), chapter 15.
+   Windows Server 2025 light theme, MMC look. Every selector starts with .win11 and the app root (.bk or .sf),
+   so buttons get (0,3,0) or more and beat the Win11 button reset (.win11 button). */
+
+.win11 :is(.bk, .sf) {
+  --bk-font: 'Segoe UI', 'Segoe UI Variable Text', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --bk-face: #f0f0f0; --bk-line: #d9d9d9; --bk-sel: #cce8ff; --bk-selb: #99d1ff; --bk-hot: #e5f3ff; --bk-blue: #0078d7; --bk-red: #a4262c;
+  position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; font: 400 12px/16px var(--bk-font); color: #000; outline: none;
+}
+.win11 :is(.bk, .sf) [hidden] { display: none !important; }
+.win11 :is(.bk, .sf) :is(h2, h3, h4) { font-family: var(--bk-font); line-height: 1.3; color: #000; }
+.win11 :is(.bk, .sf) p { margin: 0 0 8px; line-height: 1.45; }
+.win11 :is(.bk, .sf) svg { flex: none; width: 16px; height: 16px; vertical-align: -3px; }
+.win11 :is(.bk, .sf) b { font-weight: 600; }
+.win11 :is(.bk, .sf) .bk-dim { color: #5d5d5d; font-size: 11.5px; }
+
+/* ---------- menu bar + toolbar ---------- */
+.win11 :is(.bk, .sf) .bk-menu { flex: none; display: flex; height: 20px; padding: 0 1px; background: #fff; }
+.win11 :is(.bk, .sf) .bk-menu button { height: 20px; padding: 0 7px; line-height: 18px; border: 1px solid transparent; border-radius: 0; font-size: 12px; }
+.win11 :is(.bk, .sf) .bk-menu button:hover { background: var(--bk-hot); border-color: var(--bk-sel); }
+.win11 :is(.bk, .sf) .bk-tb { flex: none; display: flex; align-items: center; padding: 2px 3px 3px; background: #fff; border-bottom: 1px solid #e3e3e3; }
+.win11 :is(.bk, .sf) .bk-tb button { width: 24px; height: 22px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 0; color: #444; }
+.win11 :is(.bk, .sf) .bk-tb button:hover:not(:disabled) { background: var(--bk-hot); border-color: var(--bk-sel); }
+.win11 :is(.bk, .sf) .bk-tb button:active:not(:disabled) { background: var(--bk-sel); border-color: var(--bk-selb); }
+.win11 :is(.bk, .sf) .bk-tb button:disabled svg { filter: grayscale(1); opacity: .38; }
+.win11 :is(.bk, .sf) .bk-sep { width: 1px; height: 18px; margin: 0 4px; background: #d7d7d7; }
+
+/* ---------- panes: tree | results | actions ---------- */
+.win11 :is(.bk, .sf) :is(.bk-body, .sf-body) { flex: 1; min-height: 0; display: flex; background: var(--bk-face); }
+.win11 :is(.bk, .sf) .bk-tree { flex: none; width: 200px; max-width: 32%; overflow: auto; padding: 2px 0; background: #fff; border-right: 1px solid #e3e3e3; }
+.win11 :is(.bk, .sf) .bk-node { display: flex; align-items: center; gap: 4px; width: 100%; height: 20px; padding: 0 6px; text-align: left; white-space: nowrap; border: 1px solid transparent; border-radius: 0; }
+.win11 :is(.bk, .sf) .bk-node.bk-sub { padding-left: 22px; }
+.win11 :is(.bk, .sf) .bk-node span { overflow: hidden; text-overflow: ellipsis; }
+.win11 :is(.bk, .sf) .bk-node:hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-node.on { background: var(--bk-sel); border-color: var(--bk-selb); }
+.win11 :is(.bk, .sf) .bk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff; }
+.win11 :is(.bk, .sf) .bk-main > .bk-tblwrap { flex: 1; min-height: 0; overflow: auto; }
+.win11 :is(.bk, .sf) .bk-act { flex: none; width: 200px; max-width: 30%; overflow: auto; background: #fff; border-left: 1px solid #e3e3e3; }
+.win11 :is(.bk, .sf) .bk-act h3 { margin: 0; padding: 4px 8px; font-size: 12px; font-weight: 600; background: #f3f3f3; border-bottom: 1px solid #e3e3e3; }
+.win11 :is(.bk, .sf) .bk-ah { margin: 0; padding: 3px 8px; font-weight: 600; background: #e9eff7; border-bottom: 1px solid #dbe3ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win11 :is(.bk, .sf) .bk-al { display: block; width: 100%; padding: 3px 8px 3px 22px; text-align: left; border-radius: 0; color: #000; }
+.win11 :is(.bk, .sf) .bk-al:hover { background: var(--bk-hot); color: #0050a0; text-decoration: underline; }
+.win11 :is(.bk, .sf) .bk-ph { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; background: linear-gradient(#fdfdfd, #eef2f7); border-bottom: 1px solid #d9dee6; }
+.win11 :is(.bk, .sf) .bk-scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; user-select: text; -webkit-user-select: text; }
+.win11 :is(.bk, .sf) .bk-intro { color: #333; }
+.win11 :is(.bk, .sf) .bk-lk { display: inline; padding: 0; color: #0066cc; border-radius: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.win11 :is(.bk, .sf) .bk-lk:hover { color: #004e9a; }
+.win11 :is(.bk, .sf) .bk-banner { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 10px; background: #fde7e9; border: 1px solid #f1bbbc; }
+.win11 :is(.bk, .sf) .bk-sec { margin: 0 0 12px; border: 1px solid var(--bk-line); }
+.win11 :is(.bk, .sf) .bk-sec > h3 { margin: 0; padding: 4px 8px; font-size: 12px; font-weight: 600; background: #eef2f7; border-bottom: 1px solid var(--bk-line); }
+.win11 :is(.bk, .sf) .bk-sec .bk-tblwrap { max-height: 210px; overflow: auto; }
+
+/* ---------- list views ---------- */
+.win11 :is(.bk, .sf) .bk-tbl { width: 100%; border-collapse: collapse; background: #fff; }
+.win11 :is(.bk, .sf) .bk-tbl th { position: sticky; top: 0; z-index: 1; padding: 3px 6px; text-align: left; font-weight: 400; white-space: nowrap; background: #fff; border-bottom: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; }
+.win11 :is(.bk, .sf) .bk-tbl td { padding: 2px 6px; white-space: nowrap; vertical-align: middle; }
+.win11 :is(.bk, .sf) .bk-tbl td:last-child { white-space: normal; }
+.win11 :is(.bk, .sf) .bk-tbl td > svg { margin-right: 5px; }
+.win11 :is(.bk, .sf) .bk-tbl tbody tr:is([data-msg], [data-share], [data-pick]):hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-tbl tbody tr.on { background: var(--bk-sel); }
+.win11 :is(.bk, .sf) .bk-tbl .bk-none td { padding: 10px; text-align: center; color: #6b6b6b; }
+.win11 :is(.bk, .sf) .bk-tbl.bk-mini { margin: 8px 0; border: 1px solid var(--bk-line); }
+.win11 :is(.bk, .sf) .bk-tbl.bk-mini th { position: static; background: #f7f7f7; }
+.win11 :is(.bk, .sf) .bk-tbl .bk-full td { color: var(--bk-red); }
+.win11 :is(.bk, .sf) .bk-tbl.bk-files td:last-child { white-space: nowrap; }
+
+/* ---------- status cards ---------- */
+.win11 :is(.bk, .sf) .bk-stat { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 8px; }
+.win11 :is(.bk, .sf) .bk-card { padding: 8px 10px; background: #fafafa; border: 1px solid #e0e0e0; }
+.win11 :is(.bk, .sf) .bk-card h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+.win11 :is(.bk, .sf) .bk-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; margin: 0 0 6px; }
+.win11 :is(.bk, .sf) .bk-card dt { color: #555; }
+.win11 :is(.bk, .sf) .bk-card dd { display: flex; align-items: center; gap: 4px; margin: 0; min-width: 0; }
+
+/* ---------- dialogs ---------- */
+.win11 :is(.bk, .sf) .bk-modal { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(0, 0, 0, .18); }
+.win11 :is(.bk, .sf) .bk-dlg { position: relative; display: flex; flex-direction: column; width: min(440px, 100%); max-height: 100%; background: var(--bk-face); border: 1px solid #888; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.win11 :is(.bk, .sf) .bk-dlg.bk-wide { width: min(620px, 100%); }
+.win11 :is(.bk, .sf) .bk-dlg.bk-wiz { width: min(780px, 100%); height: min(540px, 100%); }
+.win11 :is(.bk, .sf) .bk-dlg.sf-props { width: min(420px, 100%); height: min(500px, 100%); }
+.win11 :is(.bk, .sf) .bk-dlg header, .win11 :is(.bk, .sf) .sf-add header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 0 0 0 10px; background: #fff; border-bottom: 1px solid #e3e3e3; white-space: nowrap; overflow: hidden; }
+.win11 :is(.bk, .sf) .bk-xb { flex: none; width: 44px; height: 29px; border-radius: 0; font-size: 12px; }
+.win11 :is(.bk, .sf) .bk-xb:hover { background: #e81123; color: #fff; }
+.win11 :is(.bk, .sf) .bk-dlgb { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; user-select: text; -webkit-user-select: text; }
+.win11 :is(.bk, .sf) .bk-btns { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; background: var(--bk-face); border-top: 1px solid #dfdfdf; }
+.win11 :is(.bk, .sf) .bk-btn { min-width: 75px; height: 23px; padding: 0 10px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 0; font-size: 12px; white-space: nowrap; }
+.win11 :is(.bk, .sf) .bk-btn.bk-pri { border-color: var(--bk-blue); box-shadow: inset 0 0 0 1px var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-btn:hover:not(:disabled) { background: #e5f1fb; border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-btn:active:not(:disabled) { background: #cce4f7; border-color: #005499; }
+.win11 :is(.bk, .sf) .bk-btn:disabled { background: #cccccc; border-color: #bfbfbf; color: #838383; box-shadow: none; }
+.win11 :is(.bk, .sf) .bk-res { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; }
+.win11 :is(.bk, .sf) .bk-res.ok b { color: #107c10; }
+.win11 :is(.bk, .sf) .bk-res.bad b { color: var(--bk-red); }
+.win11 :is(.bk, .sf) .bk-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 10px; }
+.win11 :is(.bk, .sf) .bk-kv dt { color: #444; }
+.win11 :is(.bk, .sf) .bk-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.win11 :is(.bk, .sf) .bk-errtxt { color: var(--bk-red); }
+.win11 :is(.bk, .sf) p.bk-errtxt { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; }
+.win11 :is(.bk, .sf) :is(.bk-tip, .bk-warnp) { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 7px 10px; }
+.win11 :is(.bk, .sf) .bk-tip { background: #eef5fd; border: 1px solid #c7ddf4; }
+.win11 :is(.bk, .sf) .bk-warnp { background: #fff4ce; border: 1px solid #f0d482; }
+.win11 :is(.bk, .sf) .bk-lbl { margin: 12px 0 4px; font-weight: 600; }
+.win11 :is(.bk, .sf) .bk-usage { display: grid; grid-template-columns: 130px minmax(0, 1fr) 80px; align-items: center; gap: 8px; margin: 6px 0; }
+.win11 :is(.bk, .sf) .bk-usage i { display: block; height: 14px; background: #e6e6e6; border: 1px solid #bcbcbc; }
+.win11 :is(.bk, .sf) .bk-usage i b { display: block; height: 100%; background: #26a0da; }
+.win11 :is(.bk, .sf) .bk-usage i b.red { background: #da2626; }
+.win11 :is(.bk, .sf) .bk-usage small { color: #444; font-size: 11px; }
+
+/* ---------- form bits ---------- */
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk) { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; cursor: default; }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk) > i { flex: none; position: relative; width: 13px; height: 13px; margin-top: 2px; background: #fff; border: 1px solid #333; }
+.win11 :is(.bk, .sf) .bk-rad > i { border-radius: 50%; }
+.win11 :is(.bk, .sf) .bk-rad > i.on::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: #000; }
+.win11 :is(.bk, .sf) .bk-chk > i.on, .win11 :is(.bk, .sf) .bk-cb.on { background: var(--bk-blue); border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-chk > i.on::after, .win11 :is(.bk, .sf) .bk-cb.on::after { content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3.5px; height: 7.5px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk) > span { display: flex; flex-direction: column; min-width: 0; }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk) small { margin-top: 1px; color: #5d5d5d; font-size: 11px; line-height: 14px; }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk):not(.dis):hover > i { border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk).dis { color: #8a8a8a; }
+.win11 :is(.bk, .sf) :is(.bk-rad, .bk-chk).dis > i { border-color: #b5b5b5; background: #f4f4f4; }
+.win11 :is(.bk, .sf) .bk-box { margin: 6px 0 8px; padding: 6px 10px; background: #fff; border: 1px solid #d0d0d0; }
+.win11 :is(.bk, .sf) .bk-in { width: 100%; min-width: 0; height: 23px; padding: 0 5px; font: inherit; color: #000; background: #fff; border: 1px solid #7a7a7a; border-radius: 0; outline: none; box-shadow: none; user-select: text; -webkit-user-select: text; }
+.win11 :is(.bk, .sf) .bk-in:focus { border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-in:disabled { color: #6d6d6d; background: var(--bk-face); border-color: #cccccc; }
+.win11 :is(.bk, .sf) .bk-in.sf-ok { text-decoration: underline; }
+.win11 :is(.bk, .sf) .bk-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.win11 :is(.bk, .sf) .bk-row > .bk-in { flex: 1; }
+.win11 :is(.bk, .sf) .bk-sel { min-width: 120px; height: 23px; padding: 0 4px; font: inherit; color: #000; background: #fff; border: 1px solid #7a7a7a; border-radius: 0; outline: none; }
+.win11 :is(.bk, .sf) .bk-sel:focus { border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-sel:disabled { color: #838383; background: var(--bk-face); border-color: #cccccc; }
+.win11 :is(.bk, .sf) .bk-browse { max-height: 140px; overflow: auto; margin: 4px 0 8px; padding: 2px; background: #fff; border: 1px solid #cccccc; }
+.win11 :is(.bk, .sf) .bk-browse button { display: flex; align-items: center; gap: 5px; width: 100%; padding: 2px 6px; text-align: left; border-radius: 0; }
+.win11 :is(.bk, .sf) .bk-browse button:hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-browse .bk-dim { margin: 4px 6px; }
+
+/* ---------- Recovery Wizard: calendar ---------- */
+.win11 :is(.bk, .sf) .bk-cal { display: inline-block; vertical-align: top; width: 236px; margin: 4px 16px 8px 0; }
+.win11 :is(.bk, .sf) .bk-calh { display: flex; align-items: center; justify-content: space-between; padding: 3px; background: #fff; border: 1px solid #cccccc; border-bottom: 0; }
+.win11 :is(.bk, .sf) .bk-cn { width: 24px; height: 20px; font-size: 10px; border-radius: 0; color: #333; }
+.win11 :is(.bk, .sf) .bk-cn:hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-calg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; padding: 4px; background: #fff; border: 1px solid #cccccc; }
+.win11 :is(.bk, .sf) .bk-calg i { font-style: normal; text-align: center; font-size: 11px; color: #666; padding-bottom: 2px; }
+.win11 :is(.bk, .sf) .bk-day { display: block; height: 24px; line-height: 24px; text-align: center; color: #8a8a8a; border-radius: 0; }
+.win11 :is(.bk, .sf) .bk-day.has { font-weight: 700; color: #000; }
+.win11 :is(.bk, .sf) .bk-day.has:hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-day.has.on { background: var(--bk-blue); color: #fff; }
+.win11 :is(.bk, .sf) .bk-cal .bk-dim { margin: 4px 0 0; }
+.win11 :is(.bk, .sf) .bk-calside { display: inline-block; vertical-align: top; min-width: 220px; max-width: 100%; margin: 4px 0 8px; }
+
+/* ---------- Recovery Wizard: items ---------- */
+.win11 :is(.bk, .sf) .bk-items { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); gap: 8px; height: 230px; margin: 4px 0 6px; }
+.win11 :is(.bk, .sf) :is(.bk-itree, .bk-ilist) { min-height: 0; overflow: auto; background: #fff; border: 1px solid #cccccc; }
+.win11 :is(.bk, .sf) .bk-ft, .win11 :is(.bk, .sf) .bk-ft ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.win11 :is(.bk, .sf) .bk-ft { padding: 4px; }
+.win11 :is(.bk, .sf) .bk-ft li { margin: 1px 0; }
+.win11 :is(.bk, .sf) .bk-tn { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; white-space: nowrap; border: 1px solid transparent; border-radius: 0; }
+.win11 :is(.bk, .sf) button.bk-tn:hover { background: var(--bk-hot); }
+.win11 :is(.bk, .sf) .bk-tn.on { background: var(--bk-sel); border-color: var(--bk-selb); }
+.win11 :is(.bk, .sf) .bk-tn.dis { color: #8a8a8a; }
+.win11 :is(.bk, .sf) .bk-flh { padding: 2px 6px; background: #f7f7f7; border-bottom: 1px solid #e5e5e5; }
+.win11 :is(.bk, .sf) .bk-cb { display: inline-block; position: relative; width: 13px; height: 13px; vertical-align: middle; background: #fff; border: 1px solid #333; border-radius: 0; }
+.win11 :is(.bk, .sf) button.bk-cb:hover:not(:disabled) { border-color: var(--bk-blue); }
+.win11 :is(.bk, .sf) button.bk-cb:disabled { opacity: .45; }
+
+/* ---------- wizard frame ---------- */
+.win11 :is(.bk, .sf) .bk-wizb { flex: 1; min-height: 0; display: flex; background: #fff; }
+.win11 :is(.bk, .sf) .bk-steps { flex: none; width: 190px; margin: 0; padding: 14px 0; list-style: none; overflow: auto; background: #f5f7fa; border-right: 1px solid #e3e3e3; }
+.win11 :is(.bk, .sf) .bk-steps li { padding: 4px 14px; color: #5d5d5d; }
+.win11 :is(.bk, .sf) .bk-steps li.done { color: #222; }
+.win11 :is(.bk, .sf) .bk-steps li.on { font-weight: 700; color: #000; background: #e5f1fb; box-shadow: inset 3px 0 0 var(--bk-blue); }
+.win11 :is(.bk, .sf) .bk-page { flex: 1; min-width: 0; overflow: auto; padding: 14px 18px 16px; user-select: text; -webkit-user-select: text; }
+.win11 :is(.bk, .sf) .bk-page h2 { margin: 0 0 12px; font-size: 18px; font-weight: 400; color: #1e3287; }
+.win11 :is(.bk, .sf) .bk-bar { position: relative; height: 16px; margin: 8px 0; overflow: hidden; background: #e6e6e6; border: 1px solid #bcbcbc; }
+.win11 :is(.bk, .sf) .bk-bar i { position: absolute; top: 0; bottom: 0; left: -30%; width: 30%; background: #06b025; animation: bk-slide 1.2s linear infinite; }
+@keyframes bk-slide { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .win11 :is(.bk, .sf) .bk-bar i { left: 0; width: 60%; animation: none; } }
+
+/* ---------- locked splash ---------- */
+.win11 :is(.bk, .sf) .bk-lock { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: #f3f3f3; }
+.win11 :is(.bk, .sf) .bk-lockcard { max-width: 360px; padding: 24px 26px; text-align: center; background: #fff; border: 1px solid #dddddd; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+.win11 :is(.bk, .sf) .bk-lockcard > svg { width: 64px; height: 64px; }
+.win11 :is(.bk, .sf) .bk-lockcard h2 { margin: 10px 0 6px; font-size: 18px; font-weight: 600; }
+.win11 :is(.bk, .sf) .bk-lockcard p { margin: 0 0 8px; }
+
+/* ---------- Shared Folders: Properties sheet ---------- */
+.win11 .sf .sf-tabs { flex: none; display: flex; padding: 6px 8px 0; background: var(--bk-face); border-bottom: 1px solid var(--bk-line); }
+.win11 .sf .sf-tabs button { height: 22px; margin: 0 -1px -1px 0; padding: 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 0; }
+.win11 .sf .sf-tabs button:hover:not(.on) { background: #d8eaf9; border-color: #c0dcf3; }
+.win11 .sf .sf-tabs button.on { background: #fff; border-color: var(--bk-line); }
+.win11 .sf .sf-pbody { background: #fff; }
+.win11 .sf .sf-accts { height: 100px; overflow: auto; padding: 1px; background: #fff; border: 1px solid #828790; }
+.win11 .sf .sf-acct { display: flex; align-items: center; gap: 5px; width: 100%; padding: 1px 4px; text-align: left; white-space: nowrap; border: 1px solid transparent; border-radius: 0; }
+.win11 .sf .sf-acct:hover:not(.on) { background: var(--bk-hot); }
+.win11 .sf .sf-acct.on { background: var(--bk-sel); border-color: var(--bk-selb); }
+.win11 .sf .sf-ab { display: flex; justify-content: flex-end; gap: 6px; margin: 6px 0 10px; }
+.win11 .sf .sf-perm { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #828790; }
+.win11 .sf .sf-perm th { padding: 3px 6px; text-align: left; font-weight: 600; border-bottom: 1px solid #e5e5e5; }
+.win11 .sf .sf-perm :is(th, td):not(:first-child) { width: 58px; text-align: center; }
+.win11 .sf .sf-perm td { padding: 2px 6px; }
+.win11 .sf .sf-ntfs { margin: 0 0 8px; padding: 2px; list-style: none; background: #fff; border: 1px solid #828790; }
+.win11 .sf .sf-ntfs li { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.win11 .sf .sf-ntfs em { margin-left: auto; font-style: normal; color: #555; }
+.win11 .sf .sf-add { position: absolute; top: 36px; left: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; max-height: calc(100% - 48px); background: var(--bk-face); border: 1px solid #888; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.win11 .sf .sf-add u { color: #0066cc; }
+
+/* ---------- narrow windows ---------- */
+@media (max-width: 760px) {
+  .win11 :is(.bk, .sf) .bk-tree { width: 150px; }
+  .win11 :is(.bk, .sf) .bk-act { width: 150px; }
+  .win11 :is(.bk, .sf) .bk-steps { width: 140px; }
+  .win11 :is(.bk, .sf) .bk-items { grid-template-columns: 1fr; height: auto; }
+  .win11 :is(.bk, .sf) :is(.bk-itree, .bk-ilist) { max-height: 160px; }
+}

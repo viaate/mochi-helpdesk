@@ -277,12 +277,16 @@
     if (ipNum(n) != null) return n;
     if (n === 'localhost') return '127.0.0.1';
     if (n === 'mochi.local') return DNS;
+    const z = window.DNS && w.dns ? window.DNS.kaliA(w, n) : null; // DC01's DNS Server (js/dns.js): its own records, block list and conditional forwarders
+    if (z && z.over) return z.ip;
     for (const h of hosts(w)) { if (!h.fqdn) continue; if (h.fqdn === n || h.fqdn.split('.')[0] === n) return h.ip; }
     if (n === 'printer-01' || n === 'printer-01.mochi.local') return '10.0.0.60';
+    if (z && z.ip) return z.ip;
     return EXT[n] || null;
   }
   function dnsPTR(w, ip) {
     const h = hosts(w).find(x => x.ip === ip && x.fqdn); if (h) return h.fqdn;
+    const z = window.DNS && w.dns ? window.DNS.kaliPTR(w, ip) : null; if (z) return z;
     const e = Object.keys(EXT).find(k => EXT[k] === ip); return e || null;
   }
   // Turns "10.0.0.0/24", "10.0.0.31-38", "dc01" into addresses. Returns { ips, bad } (bad = the spec it couldn't read).

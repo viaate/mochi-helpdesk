@@ -3,6 +3,9 @@
 // onOpen(arg): 'apps' (Installed apps) | 'startup' (Apps > Startup) | 'home' | any nav page id below ('system', 'update', ...).
 // Looks are logged with SEC.pcRead: 'apps' when Installed apps is shown, 'startup' when Apps > Startup is shown, 'printq' when a print queue is open.
 // Bluetooth & devices > Printers & scanners lists the PC's printers; Open print queue shows the jobs (SEC.jobCancel / jobPause).
+// Windows Update (chapter 16): on PCs that report to WSUS (window.WSUS, js/wsus.js) it is live: check for updates, pause/resume,
+// Update history > Uninstall updates, Advanced options (active hours, configured update policies), and System > Troubleshoot >
+// Other troubleshooters > Windows Update. Reads 'pc:<PC>:updates' when the update pages are shown. DC01 keeps the simple page.
 (function () {
   'use strict';
   window.APPS_EXTRA = window.APPS_EXTRA || {};
@@ -135,7 +138,7 @@
     system: [['display', 'Display', 'Monitors, brightness, night light, display profile'], ['sound', 'Sound', 'Volume levels, output, input, sound devices'], ['bell', 'Notifications', 'Alerts from apps and system, do not disturb'],
       ['focus', 'Focus', 'Reduce distractions'], ['power', 'Power', 'Screen and sleep, power mode'], ['storage', 'Storage', 'Storage space, drives, configuration rules'], ['share', 'Nearby sharing', 'Discoverability, received files location'],
       ['multi', 'Multitasking', 'Snap windows, desktops, task switching'], ['dev', 'For developers', 'These settings are intended for development use only'], ['key', 'Activation', 'Activation state, subscriptions, product key'],
-      ['wrench', 'Troubleshoot', 'Recommended troubleshooters, preferences, history'], ['recovery', 'Recovery', 'Reset, advanced startup, go back'], ['project', 'Projecting to this PC', 'Permissions, pairing PIN, discoverability'],
+      ['wrench', 'Troubleshoot', 'Recommended troubleshooters, preferences, history', 'system/troubleshoot'], ['recovery', 'Recovery', 'Reset, advanced startup, go back'], ['project', 'Projecting to this PC', 'Permissions, pairing PIN, discoverability'],
       ['remote', 'Remote Desktop', 'Remote Desktop users, connection permissions'], ['clip', 'Clipboard', 'Cut and copy history, sync, clear'], ['info', 'About', 'Device specifications, rename PC, Windows specifications', 'system/about']],
     bt: [['device', 'Devices', 'Mouse, keyboard, pen, audio, displays and docks, other devices'], ['printer', 'Printers & scanners', 'Preferences, troubleshoot', 'bt/printers'], ['phone', 'Mobile devices', 'Instantly access your mobile devices from your PC'],
       ['camera', 'Cameras', 'Connected cameras, default image settings'], ['mouse', 'Mouse', 'Buttons, mouse pointer speed, scrolling'], ['pen', 'Pen & Windows Ink', 'Right-handed or left-handed, pen button shortcuts, handwriting'],
@@ -163,7 +166,11 @@
     ['optional', 'Optional features', 'Extra functionality for your device', 'apps/optional'], ['web', 'Apps for websites', 'Websites that can open in an app instead of a browser', 'apps/websites'],
     ['video', 'Video playback', 'Video adjustments, HDR streaming, battery options', 'apps/video'], ['startup', 'Startup', 'Apps that start automatically when you sign in', 'apps/startup']];
   const SUBNAME = { 'apps/installed': 'Installed apps', 'apps/advanced': 'Advanced app settings', 'apps/defaults': 'Default apps', 'apps/maps': 'Offline maps', 'apps/optional': 'Optional features',
-    'apps/websites': 'Apps for websites', 'apps/video': 'Video playback', 'apps/startup': 'Startup', 'system/about': 'About', 'bt/printers': 'Printers & scanners', 'bt/printer': 'Printers & scanners' };
+    'apps/websites': 'Apps for websites', 'apps/video': 'Video playback', 'apps/startup': 'Startup', 'system/about': 'About', 'bt/printers': 'Printers & scanners', 'bt/printer': 'Printers & scanners',
+    'update/history': 'Update history', 'update/uninstall': 'Uninstall updates', 'update/advanced': 'Advanced options', 'update/policies': 'Configured update policies',
+    'system/troubleshoot': 'Troubleshoot', 'system/troubleshoot/other': 'Other troubleshooters' };
+  // three-level pages: the middle crumb
+  const PARENT = { 'update/uninstall': 'update/history', 'update/policies': 'update/advanced', 'system/troubleshoot/other': 'system/troubleshoot' };
   const SORTS = [['name', 'Name (A to Z)'], ['namez', 'Name (Z to A)'], ['date', 'Install date'], ['sizeL', 'Size (Large to small)'], ['sizeS', 'Size (Small to large)']];
   const IMPACT = { High: 'High impact', Medium: 'Medium impact', Low: 'Low impact', None: 'No impact', 'Not measured': 'Not measured' };
   const parseSize = s => { const m = /([\d.]+)\s*(KB|MB|GB)/i.exec(s || ''); return m ? +m[1] * { KB: 1 / 1024, MB: 1, GB: 1024 }[m[2].toUpperCase()] : 0; };
@@ -193,7 +200,8 @@
     const h1 = p => {
       const sub = SUBNAME[p];
       if (!sub) return `<h1 class="st-h1">${esc(NAVNAME[top(p)] || '')}</h1>`;
-      return `<h1 class="st-h1 st-bc"><button class="st-bcp" data-go="${top(p)}">${esc(NAVNAME[top(p)])}</button><i>${I.chevR}</i><span>${esc(sub)}</span></h1>`;
+      const mid = PARENT[p] ? `<button class="st-bcp" data-go="${PARENT[p]}">${esc(SUBNAME[PARENT[p]])}</button><i>${I.chevR}</i>` : '';
+      return `<h1 class="st-h1 st-bc"><button class="st-bcp" data-go="${top(p)}">${esc(NAVNAME[top(p)])}</button><i>${I.chevR}</i>${mid}<span>${esc(sub)}</span></h1>`;
     };
     const fmtTime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
@@ -202,7 +210,7 @@
       if (!NAVNAME[top(p)]) p = 'home';
       closeFly();
       if (p !== S.page && opt.hist !== false) { S.hist.push(S.page); if (S.hist.length > 40) S.hist.shift(); }
-      if (p !== S.page) { S.aq = ''; }
+      if (p !== S.page) { S.aq = ''; S.ts = null; S.upd.got = null; }
       S.page = p; S.navOpen = false;
       render(true);
       scEl.scrollTop = 0;
@@ -212,6 +220,7 @@
       if (!getPc()) return;
       if (S.page === 'apps/installed') SEC.pcRead(W(), ctx.machine, 'apps', 'gui');
       if (S.page === 'apps/startup') SEC.pcRead(W(), ctx.machine, 'startup', 'gui');
+      if (S.page === 'update' || S.page === 'update/history' || S.page === 'update/uninstall') { const WS = WSL(); if (WS) WS.pcLook(W(), ctx.machine, 'gui'); }
     }
     function render(full) {
       const pc = getPc();
@@ -238,7 +247,9 @@
       if (p === 'system/about') return pgAbout(pc);
       if (p === 'bt/printers') return pgPrinters(pc);
       if (p === 'bt/printer') return pgPrinter(pc);
-      if (p === 'update') return pgUpdate();
+      if (p === 'update') { const WS = WSL(); return WS ? pgUpdateLive(WS) : pgUpdate(); }
+      if (p.startsWith('update/')) return pgUpdateSub(p);
+      if (p === 'system/troubleshoot' || p === 'system/troubleshoot/other') return pgTroubleshoot(p);
       if (p.startsWith('apps/')) return pgAppsSub(p);
       return pgSimple(pc, p);
     }
@@ -246,14 +257,14 @@
       return `<div class="st-hero"><div class="st-hpc"><i class="st-himg">${PC_IMG}</i><div><b>${esc(pc.name)}</b><span>${esc(pc.model || '')}</span><button class="st-lnk" data-act="rename">Rename</button></div></div>${extra || ''}</div>`;
     }
     function pgHome(pc) {
-      const tiles = `<div class="st-htiles"><div class="st-htile"><i>${I.ethernet}</i><div><b>Ethernet</b><span>Connected</span></div></div><button class="st-htile" data-go="update"><i>${NI.update}</i><div><b>Windows Update</b><span>Last checked: ${esc(fmtTime(S.upd.last))}</span></div></button></div>`;
+      const tiles = `<div class="st-htiles"><div class="st-htile"><i>${I.ethernet}</i><div><b>Ethernet</b><span>Connected</span></div></div><button class="st-htile" data-go="update"><i>${NI.update}</i><div><b>Windows Update</b><span>${esc(wuTileSub())}</span></div></button></div>`;
       return h1('home') + hero(pc, tiles) + `<div class="st-sec"><h2>Recommended settings</h2><p class="st-sub">Recent and commonly used settings</p><div class="st-cards">
           ${card('installed', 'Installed apps', '', 'apps/installed')}${card('startup', 'Startup apps', '', 'apps/startup')}${card('display', 'Display', '')}</div></div>
         <div class="st-sec"><h2>Personalize your device</h2><div class="st-cards">${card('palette', 'Color mode', '', null, '<span class="st-val">Light</span>')}${card('brush', 'Browse more backgrounds, colors, and themes', '')}</div></div>`;
     }
     function pgSimple(pc, p) {
       let pre = '';
-      if (p === 'system') pre = hero(pc, `<div class="st-htiles"><button class="st-htile" data-go="update"><i>${NI.update}</i><div><b>Windows Update</b><span>Last checked: ${esc(fmtTime(S.upd.last))}</span></div></button></div>`);
+      if (p === 'system') pre = hero(pc, `<div class="st-htiles"><button class="st-htile" data-go="update"><i>${NI.update}</i><div><b>Windows Update</b><span>${esc(wuTileSub())}</span></div></button></div>`);
       if (p === 'bt') pre = `<div class="st-cards st-mb">${card('device', 'Bluetooth', 'Discoverable as "' + pc.name + '"', null, toggle(true, 'data-cos="1"'))}</div>`;
       if (p === 'net') pre = `<div class="st-netcard"><i>${I.ethernet}</i><div><b>Ethernet</b><span>Connected</span></div><span class="st-val">Domain network &middot; mochi.local</span></div>`;
       if (p === 'accounts') { const u = userObj(pc); pre = `<div class="st-acct"><i class="st-av big">${AVATAR}</i><div><b>${esc((u && (u.display || u.name)) || pc.user)}</b><span>MOCHI\\${esc(pc.user)}</span><span>Administrator</span></div></div>`; }
@@ -279,6 +290,112 @@
         <h2 class="st-h2">More options</h2><div class="st-cards">${card('pause', 'Pause updates', '', null, '<span class="st-btn st-drop">Pause for 1 week <i>' + I.chevD + '</i></span>')}${card('history', 'Update history', '', '#none:history')}
           ${card('gear', 'Advanced options', 'Delivery optimization, optional updates, active hours, other update settings', '#none:adv')}${card('insider', 'Windows Insider Program', 'Get preview builds of Windows to share feedback on new features and updates', '#none:insider')}</div>
         <p class="st-p st-dim st-foot">Windows Update is committed to helping reduce carbon emissions. <button class="st-lnk">Learn more</button></p>`;
+    }
+
+    // ---------------- Windows Update on PCs that report to WSUS (chapter 16, js/wsus.js) ----------------
+    // WSL() is window.WSUS when this PC is a WSUS client (coworker PCs), else null (DC01 keeps the simple page).
+    function WSL() { const WS = window.WSUS, w = W(); return WS && w && getPc() && WS.client(w, ctx.machine) ? WS : null; }
+    const fmtDay = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`; };
+    const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+    const whenText = t => sameDay(t, Date.now()) ? 'Today, ' + fmtTime(t) : sameDay(t, Date.now() - 86400000) ? 'Yesterday, ' + fmtTime(t) : fmtDay(t) + ', ' + fmtTime(t);
+    function wuTileSub() {
+      const WS = WSL(); if (!WS) return 'Last checked: ' + fmtTime(S.upd.last);
+      const v = WS.pcView(W(), ctx.machine);
+      return !v.reporting ? 'Attention needed' : v.paused ? 'Updates paused' : 'Last checked: ' + whenText(v.client.last);
+    }
+    const WU_X = S16('<path d="M8 3.6v5.6M8 11.8v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>');
+    const wuCat = u => u.driver ? 'Driver Updates' : u.cls === 'Definition Updates' ? 'Definition Updates' : u.cls === 'Update Rollups' ? 'Other Updates' : 'Quality Updates';
+    const wuLi = (title, sub, right) => `<div class="st-wuli"><div><b title="${esc(title)}">${esc(title)}</b><span>${esc(sub)}</span></div>${right || ''}</div>`;
+    function pgUpdateLive(WS) {
+      const v = WS.pcView(W(), ctx.machine), u = S.upd;
+      let cls = '', badge = I.check, title, sub, btns;
+      if (u.busy) { title = 'Checking for updates...'; sub = 'This might take a moment.'; btns = '<button class="st-btn st-acc" disabled>Check for updates</button>'; }
+      else if (!v.reporting) {
+        cls = ' st-wuerr'; badge = WU_X; title = 'There were some problems installing updates';
+        sub = 'We\'ll try again later. If you keep seeing this and want to search the web or contact support for information, this may help: (0x80070422)';
+        btns = '<button class="st-btn st-acc" data-act="checkupd">Retry</button><button class="st-btn" data-go="system/troubleshoot/other">Troubleshoot</button>';
+      } else if (v.paused) { cls = ' st-wupz'; badge = I.pause; title = 'Updates are paused'; sub = `Updates will resume on ${fmtDay(v.paused)}`; btns = '<button class="st-btn st-acc" data-act="wuresume">Resume updates</button>'; }
+      else if (v.pending.length) { title = 'Restart required'; sub = `Your device will restart outside active hours (${v.active}).`; btns = '<button class="st-btn st-acc" data-act="wurestart">Restart now</button>'; }
+      else { title = 'You\'re up to date'; sub = 'Last checked: ' + whenText(v.client.last); btns = '<button class="st-btn st-acc" data-act="checkupd">Check for updates</button>'; }
+      const got = !u.busy && u.got && u.got.length ? `<div class="st-wures" role="status"><b>Installed just now</b><ul>${u.got.map(t => `<li>${esc(t)}</li>`).join('')}</ul><span>${esc(ctx.machine)} restarted to finish installing.</span></div>` : '';
+      const pend = !u.busy && v.pending.length ? `<div class="st-wul st-wupend">${v.pending.map(x => wuLi(x.title, 'Pending restart')).join('')}</div>` : '';
+      return h1('update') + `<div class="st-wu${cls}"><i class="st-wui${u.busy ? ' spin' : ''}">${NI.update}${u.busy ? '' : `<span class="st-wuok">${badge}</span>`}</i><div><b>${esc(title)}</b><span${!v.reporting && !u.busy ? ' class="st-wuerrt"' : ''}>${esc(sub)}</span></div><div class="st-wubtns">${btns}</div></div>
+        <p class="st-wuorg"><i>${I.info}</i><span>*Some update settings are managed by your organization.</span> <button class="st-lnk" data-go="update/policies">View configured update policies</button></p>${got}${pend}
+        <div class="st-cards st-mb">${card('update', 'Get the latest updates as soon as they\'re available', 'Be among the first to get the latest non-security updates, fixes, and improvements as they roll out.', null, toggle(false, 'data-cos="1"'))}</div>
+        <h2 class="st-h2">More options</h2><div class="st-cards">${card('pause', 'Pause updates', v.paused ? `Paused until ${fmtDay(v.paused)}` : '', null, `<button class="st-btn st-drop" data-dd="wupause">${v.paused ? 'Pause for longer' : 'Pause for 1 week'} <i>${I.chevD}</i></button>`)}${card('history', 'Update history', '', 'update/history')}
+          ${card('gear', 'Advanced options', 'Delivery optimization, optional updates, active hours, other update settings', 'update/advanced')}${card('insider', 'Windows Insider Program', 'Get preview builds of Windows to share feedback on new features and updates', '#none:insider')}</div>
+        <p class="st-p st-dim st-foot">Windows Update is committed to helping reduce carbon emissions. <button class="st-lnk">Learn more</button></p>`;
+    }
+    function pgUpdateSub(p) {
+      const WS = WSL(), w = W(), v = WS ? WS.pcView(w, ctx.machine) : null;
+      if (p === 'update/history') {
+        const items = v ? v.history.map(h => ({ cat: wuCat(h.u), title: h.u.title, t: h.t }))
+          : window.WSUS && w ? window.WSUS.serverFixes(w).map(f => ({ cat: 'Quality Updates', title: `${f.desc} for Microsoft server operating system version 24H2 for x64-based Systems (${f.kb})`, t: f.t })) : [];
+        const secs = ['Quality Updates', 'Driver Updates', 'Definition Updates', 'Other Updates'].map(c => [c, items.filter(i => i.cat === c)]).filter(x => x[1].length);
+        return h1(p) + (secs.length ? secs.map(([c, list]) => `<h2 class="st-wuh">${esc(c)} (${list.length})</h2><div class="st-wul">${list.map(i => wuLi(i.title, 'Successfully installed on ' + fmtDay(i.t))).join('')}</div>`).join('') : '<p class="st-wuempty">No updates have been installed yet.</p>') +
+          `<h2 class="st-h2">Related settings</h2><div class="st-cards">${card('installed', 'Uninstall updates', '', 'update/uninstall')}${card('recovery', 'Recovery', 'If you\'re having problems with your PC, resetting it or going back might help', '#none:recovery')}</div>`;
+      }
+      if (p === 'update/uninstall') {
+        const list = v ? v.removable : [];
+        return h1(p) + (list.length ? `<div class="st-wul">${list.map(u => wuLi(u.title, 'Microsoft Windows · Installed on ' + fmtDay(v.client.installed[u.id]), `<button class="st-btn" data-wuun="${esc(u.id)}" aria-label="Uninstall ${esc(u.title)}">Uninstall</button>`)).join('')}</div>`
+          : '<p class="st-wuempty">There are no updates you can uninstall on this PC.</p>');
+      }
+      if (p === 'update/advanced') {
+        const act = v ? v.active : '8:00 AM to 5:00 PM';
+        return h1(p) + `<div class="st-cards">${card('update', 'Receive updates for other Microsoft products', 'Get Microsoft Office and other updates together with Windows updates', null, toggle(true, 'data-cos="1"'))}
+          ${card('update', 'Get me up to date', 'Restart as soon as possible (even during active hours) to finish updating', null, toggle(false, 'data-cos="1"'))}
+          ${card('update', 'Download updates over metered connections', 'Data charges may apply', null, toggle(false, 'data-cos="1"'))}
+          ${card('bell', 'Notify me when a restart is required to finish updating', 'Show notification when your device requires a restart to finish updating', null, toggle(false, 'data-cos="1"'))}
+          ${card('clock', 'Active hours', 'We won\'t restart your device during these hours', null, v ? `<button class="st-btn st-drop" data-dd="wuactive">${esc(act)} <i>${I.chevD}</i></button>` : `<span class="st-val">${esc(act)}</span>`)}</div>
+          <h2 class="st-h2">Additional options</h2><div class="st-cards">${card('optional', 'Optional updates', 'Feature, quality, and driver updates', '#none:optional')}${card('share', 'Delivery Optimization', 'Bandwidth limits for updates, downloads from other devices', '#none:do')}
+          ${card('recovery', 'Recovery', 'Reset, advanced startup, go back', '#none:recovery')}${card('gear', 'Configured update policies', '', 'update/policies')}</div>`;
+      }
+      if (p === 'update/policies') {
+        const pol = v ? [['Specify intranet Microsoft update service location', 'http://DC01.mochi.local:8530'], ['Configure Automatic Updates', '4 - Auto download and schedule the install'],
+          ['Automatic Updates detection frequency', 'Every 22 hours'], ['Do not connect to any Windows Update Internet locations', 'Enabled']] : [];
+        return h1(p) + (pol.length ? `<p class="st-p">Policies set on your device. Your organization (Group Policy from DC01) set these, so you can't change them here.</p><div class="st-wul st-wupol">${pol.map(([a, b]) => `<div class="st-wuli"><div><b>${esc(a)}</b><span class="st-mono">${esc(b)}</span><span>Type: Group Policy</span></div></div>`).join('')}</div>`
+          : '<p class="st-wuempty">No update policies are set on this device.</p>');
+      }
+      return h1(p);
+    }
+    const TROUBLE = [['inet', 'globe', 'Network and Internet', 'most'], ['audio', 'sound', 'Audio', 'most'], ['printer', 'printer', 'Printer', 'most'], ['wu', 'recovery', 'Windows Update', 'most'],
+      ['camera', 'camera', 'Camera', 'other'], ['netad', 'ethernet', 'Network Adapter', 'other'], ['compat', 'advanced', 'Program Compatibility Troubleshooter', 'other'], ['video', 'video', 'Video Playback', 'other']];
+    function pgTroubleshoot(p) {
+      if (p === 'system/troubleshoot') return h1(p) + `<div class="st-cards">${card('wrench', 'Recommended troubleshooter preferences', '', null, '<span class="st-val">Ask me before running</span>')}${card('history', 'Recommended troubleshooter history', '', '#none:tshist')}${card('wrench', 'Other troubleshooters', '', 'system/troubleshoot/other')}</div>`;
+      const t = S.ts, tn = t && TROUBLE.find(x => x[0] === t.id);
+      const res = tn ? `<div class="st-wures" role="status"><b>${esc(tn[2])} troubleshooter</b>${t.found.length ? `<ul>${t.found.map(f => `<li class="${f.fixed ? 'ok' : 'no'}">${esc(f.what)}: <b>${f.fixed ? 'Fixed' : 'Not fixed'}</b>. ${esc(f.how)}</li>`).join('')}</ul>` : '<span>Troubleshooting couldn\'t identify the problem.</span>'}</div>` : '';
+      const row = x => card(x[1], x[2], '', null, `<button class="st-btn" data-trun="${x[0]}">Run</button>`);
+      return h1(p) + res + `<h2 class="st-h2">Most frequent</h2><div class="st-cards">${TROUBLE.filter(x => x[3] === 'most').map(row).join('')}</div><h2 class="st-h2">Other</h2><div class="st-cards">${TROUBLE.filter(x => x[3] === 'other').map(row).join('')}</div>`;
+    }
+    function runTroubleshooter(id) {
+      const WS = WSL(); let found = [];
+      if (id === 'wu' && WS) { found = WS.pcTroubleshoot(W(), ctx.machine, 'gui').found; if (found.some(f => f.fixed)) ctx.changed(); }
+      S.ts = { id, found }; render();
+    }
+    function wuCheckNow() {
+      const WS = WSL(); if (!WS || S.upd.busy) return false;
+      const r = WS.pcCheck(W(), ctx.machine, 'gui');
+      ctx.changed();
+      S.upd.got = r && r.got ? r.got.map(id => (WS.upd(W(), id) || {}).title).filter(Boolean) : null;
+      S.upd.busy = true; render();
+      setTimeout(() => { S.upd.busy = false; S.upd.last = Date.now(); if (S.page === 'update') render(); }, 2600);
+      return true;
+    }
+    function wuUninstallFly(btn) {
+      const WS = WSL(); if (!WS) return;
+      const u = WS.upd(W(), btn.dataset.wuun); if (!u) return;
+      closeFly();
+      const el = document.createElement('div'); el.className = 'st-fly'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Uninstall update');
+      el.innerHTML = `<p><b>${esc(u.kb ? 'KB' + u.kb : u.title)}</b></p><p>This update will be uninstalled. ${esc(ctx.machine)} will restart to finish.</p><div class="st-flyb"><button class="st-btn st-acc" data-yes="1">Uninstall</button></div>`;
+      placeAt(el, btn, true);
+      FLY = { el, anchor: btn }; btn.classList.add('open');
+      el.querySelector('[data-yes]').addEventListener('click', () => {
+        closeFly();
+        if (WS.pcUninstall(W(), ctx.machine, u.id, 'gui')) { ctx.changed(); if (ctx.toast) ctx.toast(`${u.kb ? 'KB' + u.kb : 'The update'} was uninstalled. ${ctx.machine} restarted.`); }
+        render();
+      });
+      el.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeFly(true); } });
+      el.querySelector('[data-yes]').focus();
     }
     function pgAppsSub(p) {
       const body = {
@@ -401,8 +518,13 @@
       const st = e.target.closest('[data-st]');
       if (st) { const pc = getPc(), s = pc && pc.startup.find(x => x.id === st.dataset.st); if (s) { SEC.setStartup(W(), ctx.machine, s.id, !s.enabled, 'gui'); ctx.changed(); render(); const n = pgEl.querySelector(`[data-st="${CSS.escape(s.id)}"]`); if (n) n.focus(); } return; }
       const cos = e.target.closest('[data-cos]'); if (cos) { const on = !cos.classList.contains('on'); cos.classList.toggle('on', on); cos.setAttribute('aria-checked', on); cos.previousElementSibling.textContent = on ? 'On' : 'Off'; return; }
+      const un = e.target.closest('[data-wuun]'); if (un) { wuUninstallFly(un); return; }
+      const tr = e.target.closest('[data-trun]'); if (tr) { runTroubleshooter(tr.dataset.trun); return; }
       const a = e.target.closest('[data-act]');
       if (a && a.dataset.act === 'pqopen' && S.prn) { S.pq = S.prn; S.pqSel = null; pqRender(); SEC.pcRead(W(), ctx.machine, 'printq', 'gui'); return; }
+      if (a && a.dataset.act === 'wuresume') { const WS = WSL(); if (WS && WS.pcPause(W(), ctx.machine, 0, 'gui')) ctx.changed(); render(); return; }
+      if (a && a.dataset.act === 'wurestart') { const WS = WSL(); if (WS) { const got = WS.pcRestart(W(), ctx.machine); ctx.changed(); S.upd.got = got.map(id => (WS.upd(W(), id) || {}).title).filter(Boolean); } render(); return; }
+      if (a && a.dataset.act === 'checkupd' && !S.upd.busy && WSL()) { wuCheckNow(); return; }
       if (a && a.dataset.act === 'checkupd' && !S.upd.busy) {
         S.upd.busy = true; render();
         setTimeout(() => { S.upd.busy = false; S.upd.last = Date.now(); if (S.page === 'update') render(); }, 2600);
@@ -435,7 +557,11 @@
         { l: 'Startup apps', go: 'apps/startup', k: 'startup apps start automatically sign in' }, { l: 'Default apps', go: 'apps/defaults', k: 'default apps browser' },
         { l: 'Optional features', go: 'apps/optional', k: 'optional features' }, { l: 'Advanced app settings', go: 'apps/advanced', k: 'advanced app settings app execution aliases' },
         { l: 'About your PC', go: 'system/about', k: 'about pc name rename specs processor ram system info' }, { l: 'Check for updates', go: 'update', k: 'check for updates windows update' },
-        { l: 'Windows Security', go: '#winsec', k: 'windows security defender antivirus virus' }, { l: 'Printers & scanners', go: 'bt/printers', k: 'printers scanners print queue printer spooler devices' });
+        { l: 'Windows Security', go: '#winsec', k: 'windows security defender antivirus virus' }, { l: 'Printers & scanners', go: 'bt/printers', k: 'printers scanners print queue printer spooler devices' },
+        { l: 'Update history', go: 'update/history', k: 'update history installed updates kb hotfix quality updates' }, { l: 'Uninstall updates', go: 'update/uninstall', k: 'uninstall updates remove an update kb roll back' },
+        { l: 'Pause updates', go: 'update', k: 'pause updates resume updates' }, { l: 'Active hours', go: 'update/advanced', k: 'active hours restart schedule' },
+        { l: 'Advanced options', go: 'update/advanced', k: 'advanced windows update options delivery optimization optional updates' }, { l: 'Configured update policies', go: 'update/policies', k: 'configured update policies group policy wsus intranet managed by your organization' },
+        { l: 'Troubleshoot', go: 'system/troubleshoot', k: 'troubleshoot troubleshooter fix problems' }, { l: 'Other troubleshooters', go: 'system/troubleshoot/other', k: 'other troubleshooters windows update troubleshooter fix problems printer audio internet' });
       for (const [p, rows] of Object.entries(ROWS)) for (const r of rows) if (!out.some(o => o.l === r[1])) out.push({ l: r[1], go: r[3] || p, k: r[1] + ' ' + r[2] });
       return out;
     }
@@ -527,6 +653,10 @@
       if (k === 'sort') return menu(b, SORTS.map(([v, l]) => ({ label: l, check: S.sort === v, run: () => { S.sort = v; render(); } })));
       if (k === 'filter') return menu(b, ['All drives', 'Local Disk (C:)'].map(l => ({ label: l, check: S.filter === l, run: () => { S.filter = l; render(); } })));
       if (k === 'ssort') return menu(b, [['name', 'Name'], ['status', 'Status'], ['impact', 'Startup impact']].map(([v, l]) => ({ label: l, check: S.ssort === v, run: () => { S.ssort = v; render(); } })));
+      const WS = WSL(); if (!WS) return;
+      // Windows 11 pauses updates 1 to 5 weeks at a time.
+      if (k === 'wupause') return menu(b, [1, 2, 3, 4, 5].map(n => ({ label: `Pause for ${n} week${n > 1 ? 's' : ''}`, run: () => { if (WS.pcPause(W(), ctx.machine, n, 'gui')) ctx.changed(); render(); } })), true);
+      if (k === 'wuactive') { const c = WS.client(W(), ctx.machine); return menu(b, WS.ACTIVE.map(r => ({ label: r, check: c.active === r, run: () => { if (WS.pcActive(W(), ctx.machine, r, 'gui')) ctx.changed(); render(); } })), true); }
     }
     const outside = e => { if (FLY && !FLY.el.contains(e.target) && !(FLY.anchor && FLY.anchor.contains(e.target))) closeFly(); };
     document.addEventListener('pointerdown', outside, true);
@@ -537,7 +667,9 @@
       closeDialogs() { closeFly(); sugg.hidden = true; if (S.pq) { S.pq = null; pqRender(); } },
       onOpen(arg) {
         const a = lc(arg);
-        const map = { apps: 'apps/installed', 'installed apps': 'apps/installed', appsfeatures: 'apps/installed', 'appwiz.cpl': 'apps/installed', startup: 'apps/startup', startupapps: 'apps/startup', home: 'home', about: 'system/about', appsmain: 'apps', printers: 'bt/printers', 'printers & scanners': 'bt/printers' };
+        const map = { apps: 'apps/installed', 'installed apps': 'apps/installed', appsfeatures: 'apps/installed', 'appwiz.cpl': 'apps/installed', startup: 'apps/startup', startupapps: 'apps/startup', home: 'home', about: 'system/about', appsmain: 'apps', printers: 'bt/printers', 'printers & scanners': 'bt/printers',
+          'windows update': 'update', windowsupdate: 'update', updatehistory: 'update/history', 'update history': 'update/history', uninstallupdates: 'update/uninstall', 'uninstall updates': 'update/uninstall',
+          activehours: 'update/advanced', 'active hours': 'update/advanced', 'advanced options': 'update/advanced', policies: 'update/policies', troubleshoot: 'system/troubleshoot', troubleshooters: 'system/troubleshoot/other', 'other troubleshooters': 'system/troubleshoot/other' };
         const p = map[a] || (NAVNAME[a] ? a : null);
         if (p) { go(p); S.first = false; return; }
         if (S.first) { S.first = false; go('home', { hist: false }); return; }
@@ -551,7 +683,7 @@
     icon: APP_ICON,
     size: [0.7, 0.8],
     kind: 'System',
-    keywords: ['settings', 'apps', 'installed apps', 'uninstall', 'add or remove programs', 'appwiz.cpl', 'programs and features', 'ms-settings', 'startup apps', 'windows update', 'printers', 'print queue', 'printers & scanners'],
+    keywords: ['settings', 'apps', 'installed apps', 'uninstall', 'add or remove programs', 'appwiz.cpl', 'programs and features', 'ms-settings', 'startup apps', 'windows update', 'printers', 'print queue', 'printers & scanners', 'update history', 'uninstall updates', 'pause updates', 'active hours', 'troubleshoot'],
     desktop: false,
     hidden: false,
     mount,

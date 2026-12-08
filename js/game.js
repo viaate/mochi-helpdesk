@@ -78,7 +78,8 @@
   const walkOn = () => { if (!S) return false; const t = cur(); return !!(t && t.kind === 'walk' && S.phase === 'active' && S.walk); };
   const socOpen = () => !!S && (S.ti >= TK.idx('t19') || S.final);
   // Every ticket done and Kiwi's last talk heard. (S.final alone is from the old 27-ticket ending: those players get chapters 10-12.)
-  const allDone = () => !!(S && S.final && S.fin >= 2);
+  // Every ticket done and the ending seen. Graduates who play chapters added later see the ending again (and get their Security Architect title back).
+  const allDone = () => !!(S && S.final && S.fin >= 2 && S.ti >= TK.LIST.length && S.job === 'Security Architect');
   // The Kali Linux VM switches on in chapter 10 (or right away with CompTIA Linux+).
   const kaliOn = () => !!S && (S.ti >= TK.idx('t28') || allDone() || hasCert('linuxplus'));
   // Certifications from Byte Mart unlock tools on DC01, side jobs in the menu, and a Wi-Fi adapter for Kali.
@@ -220,7 +221,7 @@
     const t = cur(), kind = kindOf(t);
     let ch = '', text = '';
     if (t) {
-      const c = TK.CHAPTERS[t.ch - 1];
+      const c = TK.chap(t.ch);
       ch = `Chapter ${c.n}: ${c.name}`;
       if (kind === 'call') text = S.phase === 'todo' ? 'The IT phone is ringing! It\'s right next to your desk.' : 'Look it up on your computer, then pick up the phone again.';
       else if (S.phase === 'todo') { const n = NPCS.find(n => n.id === t.npc); text = `Talk to ${n.name} in ${n.where}`; }
@@ -333,7 +334,8 @@
     say(['Hoo hoo hoo! {name}, look at you. You finished EVERY ticket in the queue.',
       'Lockouts and new hires. Malware on the kitchen PC. Phishing, a scam call, a password spray, a rogue admin, Group Policy... and you beat ransomware.',
       'Then Kali Linux: a camera on the fridge, a fake download, open doors on DC01, a file full of clues, a beacon hiding in the packets... and a Capture the Flag!',
-      'You started as our intern. Now you can see the whole picture: every account, every computer, every port, every packet.',
+      'Then the big leagues: MFA and Conditional Access in the cloud, DNS and DHCP, backups that really restore, and patching every computer on time.',
+      'You started as our intern. Now you can see the whole picture: every account, every computer, every port, every packet, every name and every backup.',
       'So Marsha and I have a surprise. Mochi Co. needs a Security Architect: someone who designs how ALL of it stays safe, so the next attack fails before it starts.',
       'Want more practice? Open the menu and start a shift: random tickets from the whole game, for bonus XP. Hoo!']
       .map(x => ({ who: 'Kiwi', text: x })), () => {
@@ -358,6 +360,12 @@
     if (!S || S.ti >= TK.LIST.length) { if (after) after(); return; }
     const nj = TK.jobAt(S.ti);
     if (S.job === nj) { if (after) after(); return; }
+    if (S.final && S.job === 'Security Architect' && cur() && cur().ch >= 13) {
+      const c = TK.chap(cur().ch), last = TK.CHAPTERS[TK.CHAPTERS.length - 1].n;
+      return say([{ who: 'Kiwi', text: `Hoo! {name}! Mochi Co. keeps growing, so there are new tickets: chapters ${c.n} to ${last}!` },
+        { who: 'Kiwi', text: 'Even a Security Architect needs to know how the pieces really work: the cloud, names and addresses, backups and patching. New tools on DC01 for each one.' },
+        { who: 'Kiwi', text: `First up: "${c.name}". You'll be our ${nj} for a while. Your architect badge stays safe in my drawer. Hoo!` }], () => promote(nj, after));
+    }
     if (S.final && nj === 'Threat Hunter' && S.job === 'Security Engineer') {
       return say([{ who: 'Kiwi', text: 'Hoo! {name}! Guess what: there are new tickets. Chapters 10, 11 and 12!' },
         { who: 'Kiwi', text: 'Marsha is starting a threat hunting team, and you\'re on it. Threat hunters go looking for trouble before any alarm goes off.' },
@@ -543,16 +551,20 @@
   const DC_EXTRA = ['explorer', 'taskmgr', 'settings', 'services', 'winsec', 'portal', 'hunt', 'eventvwr', 'wf', 'gpmc', 'gpme', 'kali', 'wifi', 'vuln', 'intel'], PC_EXTRA = ['taskmgr', 'settings', 'services', 'winsec'];
   const hasApp = id => !!(window.APPS_EXTRA && window.APPS_EXTRA[id]);
   const CERT_APPS = ['wifi', 'vuln', 'services', 'hunt', 'intel'];
-  const appOn = id => id === 'kali' ? kaliOn() : CERT_APPS.includes(id) ? window.PERKS(id) : true;
+  for (const a of Object.keys(TK.CH_APPS || {})) if (!DC_EXTRA.includes(a)) DC_EXTRA.push(a);
+  for (const a of Object.keys(TK.PC_APPS || {})) if (!PC_EXTRA.includes(a)) PC_EXTRA.push(a);
+  const chApp = id => (TK.CH_APPS && TK.CH_APPS[id]) || (TK.PC_APPS && TK.PC_APPS[id]) || null;
+  const chOn = id => !!S && (S.ti >= TK.idx(chApp(id)) || allDone());
+  const appOn = id => id === 'kali' ? kaliOn() : CERT_APPS.includes(id) ? window.PERKS(id) : chApp(id) ? chOn(id) : true;
   // Apps that aren't switched on yet stay off the desktop and the Start menu (search still finds them, with a note).
   const LOCK_BY = { wifi: 'CompTIA Network+ at Byte Mart', vuln: 'CompTIA Security+, CySA+ or PenTest+ at Byte Mart', services: 'CompTIA A+ at Byte Mart', hunt: 'Microsoft SC-200 at Byte Mart', intel: 'CompTIA CySA+ at Byte Mart', kali: 'CompTIA Linux+ at Byte Mart, or reach chapter 10' };
   function syncLocked(root) {
     if (!root) return;
     root.querySelectorAll('.w11-dicon[data-app], .w11-grid [data-app]').forEach(b => {
-      const id = b.dataset.app; if (!LOCK_BY[id]) return;
+      const id = b.dataset.app; if (!LOCK_BY[id] && !chApp(id)) return;
       const off = !appOn(id);
       b.hidden = false; b.classList.toggle('w11-locked', off);
-      if (off) b.title = `Locked: earn ${LOCK_BY[id]}`; else b.removeAttribute('title');
+      if (off) b.title = LOCK_BY[id] ? `Locked: earn ${LOCK_BY[id]}` : `Locked: opens in chapter ${TK.LIST[TK.idx(chApp(id))].ch}`; else b.removeAttribute('title');
     });
   }
   function extraApp(id, machine) {
@@ -901,10 +913,10 @@
       say(t.thanks.map(x => ({ who, text: x })).concat(tipLine), () => {
         if (tip) earn(tip, true);
         const go = () => {
-          if (chDone) { const c = TK.CHAPTERS[t.ch - 1]; SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
+          if (chDone) { const c = TK.chap(t.ch); SFX.win(); toast(`Chapter ${c.n} complete! Sticker earned: ${c.name}`); }
           checkJob(() => {
             const nt = cur();
-            if (nt && TK.LIST.indexOf(nt) > 0 && nt.ch !== t.ch) say([{ who: 'Kiwi', text: `Hoo! New chapter: ${TK.CHAPTERS[nt.ch - 1].name}. ${TK.CHAPTERS[nt.ch - 1].blurb}!` }]);
+            if (nt && TK.LIST.indexOf(nt) > 0 && nt.ch !== t.ch) say([{ who: 'Kiwi', text: `Hoo! New chapter: ${TK.chap(nt.ch).name}. ${TK.chap(nt.ch).blurb}!` }]);
           });
         };
         if (!shopIntroAfterFirstTicket(go)) go();
@@ -1104,7 +1116,7 @@
       if (k === 'home') wikiGo('home');
     });
   }
-  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali', 'services', 'wifi', 'vuln', 'hunt', 'intel'];
+  const TOOL_SECS = ['taskmgr', 'settings', 'winsec', 'portal', 'eventvwr', 'firewall', 'gpo', 'explorer', 'kali', 'services', 'wifi', 'vuln', 'hunt', 'intel'].concat((TK.GUIDES || []).map(g => g.id));
   function wikiGo(page, noHist) {
     if (!WIKI.el) return;
     if (!noHist && page !== WIKI.page) { WIKI.back.push(WIKI.page); WIKI.fwd = []; }
@@ -1184,7 +1196,7 @@
     if (page === 'tools' || TOOL_SECS.includes(page)) {
       const sec = (id, h, open, body, ps) => `<section class="wk-tool" id="wk-${id}"><h2>${h}</h2><p class="wk-opens"><b>Open it:</b> ${open}</p>${body}${ps && ps.length ? `<p class="wk-sub">PowerShell</p>${ps.map(x => codeBlock([x], true)).join('')}` : ''}</section>`;
       return { title: 'Tools guide', path: 'tools', anchor: TOOL_SECS.includes(page) ? page : null, html: `<h1>Tools guide</h1><p>Every window you use at Mochi Co. is a copy of the real one in Windows 11 or Windows Server, so all of this works at a real job too.</p>
-        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : [], window.PERKS('services') ? [['services', 'Services']] : [], window.PERKS('wifi') ? [['wifi', 'Wi-Fi Analyzer']] : [], window.PERKS('vuln') ? [['vuln', 'Vulnerability Scanner']] : [], window.PERKS('hunt') ? [['hunt', 'Advanced hunting']] : [], window.PERKS('intel') ? [['intel', 'Threat Intelligence']] : []).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
+        <div class="wk-tiles">${[['taskmgr', 'Task Manager'], ['settings', 'Settings: Apps'], ['winsec', 'Windows Security'], ['portal', 'Mochi Security Center'], ['eventvwr', 'Event Viewer'], ['firewall', 'Windows Firewall'], ['gpo', 'Group Policy'], ['explorer', 'File Explorer']].concat(kaliOn() ? [['kali', 'Kali Linux']] : [], window.PERKS('services') ? [['services', 'Services']] : [], window.PERKS('wifi') ? [['wifi', 'Wi-Fi Analyzer']] : [], window.PERKS('vuln') ? [['vuln', 'Vulnerability Scanner']] : [], window.PERKS('hunt') ? [['hunt', 'Advanced hunting']] : [], window.PERKS('intel') ? [['intel', 'Threat Intelligence']] : [], (TK.GUIDES || []).filter(g => appOn(g.app || g.id)).map(g => [g.id, g.title])).map(([k, l]) => `<a href="#" data-go="${k}"><b>${l}</b></a>`).join('')}</div>` +
         sec('taskmgr', 'Task Manager', 'press <b>Ctrl+Shift+Esc</b>, or right-click the taskbar and choose <b>Task Manager</b>.',
           `<ul><li><b>Processes</b> shows what's running. Click the <b>CPU</b> or <b>Memory</b> column to sort, so the hungriest thing is on top.</li><li>Right-click a process and choose <b>End task</b> to stop it now. It may come back at the next restart.</li><li><b>Startup apps</b> lists what starts when you sign in. Right-click and <b>Disable</b> to stop it starting. Look at the <b>Command line</b> column: a weird folder like AppData\\Temp is a red flag.</li><li>Watch for look-alike names: <code>svch0st.exe</code> (a zero) is not the real <code>svchost.exe</code>.</li></ul>`) +
         sec('settings', 'Settings: Apps', 'Start > <b>Settings</b> > <b>Apps</b> > <b>Installed apps</b>.',
@@ -1225,7 +1237,8 @@
           `<p>Advanced hunting asks questions of the security data from every device and mailbox, in <b>KQL</b> (Kusto Query Language).</p>
           <ul><li>Start with a table name (<code>EmailEvents</code>, <code>UrlClickEvents</code>, <code>DeviceProcessEvents</code>, <code>DeviceFileEvents</code>), then add <code>| where</code> lines. Press <b>Shift+Enter</b> to run.</li><li>Click any value and choose <b>Filter on this value</b>. Hunt by <b>SHA256</b>, not by file name, because attackers rename files.</li><li>To act on results, keep the key columns: NetworkMessageId and RecipientEmailAddress for email, DeviceName and SHA256 for files. Tick the rows, then <b>Take actions</b>.</li><li>Alerts only show what was caught. Hunting finds the copy that <b>didn't</b> raise an alert.</li><li>Run the query again to check your work. The <b>Action center</b> lists everything you did.</li></ul>`) : '') +
         (window.PERKS('intel') ? sec('intel', 'Threat Intelligence', 'the <b>Threat Intelligence</b> icon on DC01\'s desktop (unlocked by CompTIA CySA+).',
-          `<ul><li><b>Bulletins</b> are threat warnings from the Bakery-ISAC. Indicators are <b>defanged</b> (<code>203.0.113[.]66</code>) so nobody clicks them by accident.</li><li>Press <b>Look up</b> on an indicator, or paste an IP address, domain, URL or SHA-256 hash. Read the <b>Reputation</b>, the <b>Owner</b>, the analyst note and <b>Seen in our network</b>.</li><li><b>Look before you block.</b> Shared lists get things wrong. Services like Microsoft 365 or a real supplier sometimes end up on them, and blocking those breaks the bakery.</li><li>For a Malicious one, press <b>Add indicator</b>. <b>Block execution</b> stops every device with Defender from connecting to it. For files, use <b>Block and remediate</b> with the file's <b>hash</b>, because anyone can rename a file.</li><li>Open <b>Indicators</b> at the end to check your list.</li></ul>`) : '') };
+          `<ul><li><b>Bulletins</b> are threat warnings from the Bakery-ISAC. Indicators are <b>defanged</b> (<code>203.0.113[.]66</code>) so nobody clicks them by accident.</li><li>Press <b>Look up</b> on an indicator, or paste an IP address, domain, URL or SHA-256 hash. Read the <b>Reputation</b>, the <b>Owner</b>, the analyst note and <b>Seen in our network</b>.</li><li><b>Look before you block.</b> Shared lists get things wrong. Services like Microsoft 365 or a real supplier sometimes end up on them, and blocking those breaks the bakery.</li><li>For a Malicious one, press <b>Add indicator</b>. <b>Block execution</b> stops every device with Defender from connecting to it. For files, use <b>Block and remediate</b> with the file's <b>hash</b>, because anyone can rename a file.</li><li>Open <b>Indicators</b> at the end to check your list.</li></ul>`) : '') +
+        (TK.GUIDES || []).filter(g => appOn(g.app || g.id)).map(g => sec(g.id, g.title, g.open, g.html, g.ps)).join('') };
     }
     if (page === 'linux') {
       const K = window.KALI, H = (K && K.HELP) || {};
@@ -1241,6 +1254,7 @@
     }
     if (page === 'careers') {
       const order = ['Help Desk Intern', 'Help Desk Technician', 'Desktop Support Technician', 'Security Analyst', 'SOC Analyst', 'Systems Administrator', 'Incident Responder', 'Threat Hunter', 'Security Engineer', 'Digital Forensics Analyst', 'Security Architect'];
+      for (const c of TK.CHAPTERS) if (!order.includes(c.job)) order.splice(order.indexOf('Security Architect'), 0, c.job);
       const at = S && S.job ? order.indexOf(S.job) : 0;
       return { title: 'IT careers', path: 'careers', html: `<h1>IT careers</h1><p>Every job in this game is a real job. Most people start on the help desk and grow from there, just like you're doing at Mochi Co.</p>
         <ol class="wk-jobs">${order.map((j, i) => { const J = TK.JOBS[j]; const chs = TK.CHAPTERS.filter(c => c.job === j).map(c => c.n); return `<li class="${i < at ? 'past' : i === at ? 'now' : ''}"><h2>${esc(j)}${i === at ? ' <span class="wk-you">You are here</span>' : ''}</h2>
@@ -1596,6 +1610,7 @@
     magnifier: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M38 38l12 12" stroke="#b48a6a" stroke-width="7" stroke-linecap="round"/><path d="M38 38l12 12" stroke="#4a3352" stroke-width="2" stroke-linecap="round" opacity=".35"/><circle cx="28" cy="28" r="13" fill="#c9f1ff" stroke="#4a3352" stroke-width="3"/><path d="M21 26a8 8 0 0 1 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="26" cy="31" r="2.2" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="27" r="1.6" fill="#f2b07a" stroke="#4a3352" stroke-width="1.2"/><circle cx="31" cy="33" r="1.2" fill="#f2b07a"/></svg>',
     hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#4a3352" stroke-width="3"/><path d="M32 12l5.6 12 13 1.4-9.8 8.8 2.8 12.8L32 40.4 20.4 47l2.8-12.8-9.8-8.8 13-1.4z" fill="#ffd77a" stroke="#4a3352" stroke-width="2.5" stroke-linejoin="round"/><circle cx="27" cy="31" r="1.8" fill="#4a3352"/><circle cx="37" cy="31" r="1.8" fill="#4a3352"/><path d="M29 36q3 2.5 6 0" stroke="#4a3352" stroke-width="2" fill="none"/></svg>',
   };
+  Object.assign(STICKER, TK.STICKER_ART || {}); // stickers drawn by chapter files (js/ch/*.js)
   const sideList = () => { const order = SH.CERTS.map(c => c.id); return TK.SIDE.slice().sort((a, b) => order.indexOf(a.cert) - order.indexOf(b.cert) || a.num - b.num); };
   function sideListHTML() {
     const list = sideList(), nd = list.filter(t => sideDone(t.id)).length;

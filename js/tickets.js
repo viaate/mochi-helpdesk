@@ -1670,10 +1670,27 @@
   const isCodeLine = c => /^(\$|[A-Z][a-z]+-[A-Z]|gpupdate)/.test(c);
   function quickFor(t) { return t.quick || (t.lesson && t.lesson.check || []).filter(isCodeLine); }
   // The job you have while doing ticket i (and what you get promoted to at the end).
-  function jobAt(i) { const t = LIST[i]; return t ? CHAPTERS[t.ch - 1].job : 'Security Architect'; }
+  const chap = n => CHAPTERS.find(c => c.n === n) || CHAPTERS[n - 1];
+  function jobAt(i) { const t = LIST[i]; return t ? chap(t.ch).job : 'Security Architect'; }
 
   // Helpers the side job packs share.
   const H = { A, OU, SEC, U, G, C, inGroup, groupsOf, same, pcOf, pcSummary, threat, gone, freshPwd, setPwd, toolLog, klog, kfile, kread, kports, KITCHEN, SPROUT, HOUR, KH, today, DN };
+  // A whole chapter from its own file: TICKETS.addChapter({ n, name, blurb, sticker, job, art }, [tickets], { job: JOBS entry, apps: [DC01 app ids], pcApps: [...], guides: [...] }).
+  // Tickets keep chapter order (a stable sort by ch), so existing saves' ticket numbers never move.
+  const STICKER_ART = {}, CH_APPS = {}, PC_APPS = {}, GUIDES = [];
+  function addChapter(ch, tickets, opt) {
+    opt = opt || {};
+    const ci = CHAPTERS.findIndex(c => c.n === ch.n);
+    if (ci >= 0) CHAPTERS[ci] = ch; else CHAPTERS.push(ch);
+    CHAPTERS.sort((a, b) => a.n - b.n);
+    for (const t of tickets) { t.ch = ch.n; const i = LIST.findIndex(x => x.id === t.id); if (i >= 0) LIST[i] = t; else LIST.push(t); }
+    LIST.sort((a, b) => a.ch - b.ch);
+    if (ch.art) STICKER_ART[ch.sticker] = ch.art;
+    if (opt.job && !JOBS[ch.job]) JOBS[ch.job] = opt.job;
+    for (const a of opt.apps || []) CH_APPS[a] = tickets[0].id;
+    for (const a of opt.pcApps || []) PC_APPS[a] = tickets[0].id;
+    for (const g of opt.guides || []) { const i = GUIDES.findIndex(x => x.id === g.id); if (i >= 0) GUIDES[i] = g; else GUIDES.push(g); }
+  }
   window.TICKETS = { CHAPTERS, LIST, JOBS, SIDE, sideById, sideWorld, worldFor, sandbox, grade, today, noteFor, chipsFor, quickFor, jobAt, label, idx,
-    addSide, addLabel: f => LABELS.push(f), addNote: f => NOTES.push(f), H };
+    addSide, addLabel: f => LABELS.push(f), addNote: f => NOTES.push(f), H, addChapter, chap, STICKER_ART, CH_APPS, PC_APPS, GUIDES };
 })();
